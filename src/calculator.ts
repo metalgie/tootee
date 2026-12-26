@@ -35,8 +35,9 @@ export function keyFor(event: KeyPress): string | undefined {
   if (ctrlKey || metaKey) return undefined;
 
   if (type === 'keypress') {
-    // Alt with a plain letter is a shortcut too. A Mac types characters such as ÷ with Alt.
-    if (altKey && /^[ -~]$/.test(key)) return undefined;
+    // Alt with a plain letter or digit is a shortcut too. Anything else with Alt was really typed:
+    // that is how a Mac types characters such as ÷, and on some keyboards [.
+    if (altKey && /^[a-z0-9]$/i.test(key)) return undefined;
     if (key === 'c') return 'C';
     // In many countries this key types a comma, but the person means the decimal point.
     if (code === 'NumpadDecimal' && key === ',') return '.';

@@ -94,7 +94,10 @@ test('spaces around the numbers are fine', () => {
 
 test('on a Mac, a character typed with the Option key goes into the sum', () => {
   // A Mac reports Option as Alt. Alt with a plain letter or a named key is a browser shortcut.
-  expect(keyFor(key('÷', { altKey: true }))).toBe('÷');
+  // On a German Mac, [ is typed that way too. Lost, 2[3+1] would be answered as 23+1.
+  for (const typed of ['÷', '[', ']', '|']) {
+    expect(keyFor(key(typed, { altKey: true })), typed).toBe(typed);
+  }
   expect(keyFor(key('Dead', { altKey: true }))).toBe('?');
   for (const shortcut of ['f', '1', 'Enter', 'Backspace', 'ArrowLeft']) {
     expect(keyFor(key(shortcut, { altKey: true })), shortcut).toBeUndefined();
