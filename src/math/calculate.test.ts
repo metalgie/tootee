@@ -5,7 +5,7 @@ import { calculate, MAX_SUM_LENGTH } from './calculate';
 
 /** Checks sums whose right answers are written next to them. */
 const eachIsRight = (sums: [sum: string, answer: string][]) =>
-  test.each(sums)('%s = %s', (sum, answer) => {
+  test.each(sums)('%j = %s', (sum, answer) => {
     expect(calculate(sum)).toEqual({ answer });
   });
 

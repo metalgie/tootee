@@ -30,7 +30,7 @@ export function press(now: Calculator, key: string): Calculator {
   if (key === 'C') return START;
   if (key === '=') {
     // A new line with nothing on it yet carries nothing on, so it goes away.
-    const sum = now.sum.replace(/\n$/, '');
+    const sum = now.sum.replace(/\n\s*$/, '');
     return { sum, ...calculate(sum) };
   }
   // After an answer this goes back into the same sum, so a mistake seen late can still be fixed.

@@ -38,6 +38,31 @@
     use(key);
   }
 
+  // Two thumbs typing quickly are on the screen together for a moment. Browsers send no click then, so
+  // both digits would be lost. So tootee follows each finger itself. These are the buttons that were
+  // touched and do not count yet, in the order the fingers came down: 12 must never become 21.
+  let touched: string[] = [];
+
+  function ontouch(event: TouchEvent, key: string) {
+    // With no other finger on the screen, nothing else can still be waiting.
+    if (event.touches.length === 1) touched = [];
+    touched.push(key);
+  }
+
+  function onlift(event: TouchEvent, key: string) {
+    // Asks the browser for no click after this. Only if that worked does the button count here, so a
+    // tap can never count twice.
+    event.preventDefault();
+    if (!event.defaultPrevented) return;
+    // Any button touched before this one counts first, even if its finger is still down.
+    for (const each of touched.splice(0, touched.indexOf(key) + 1)) use(each);
+  }
+
+  /** The browser took the fingers over to scroll or zoom the page, so they pressed nothing. */
+  function onpointercancel() {
+    touched = [];
+  }
+
   // A sum longer than its place shows its end, because that is where the typing happens. Svelte runs
   // this again each time the sum changes.
   let sumPlace: HTMLElement;
@@ -46,13 +71,15 @@
   });
 </script>
 
-<svelte:window onkeydown={onkey} onkeypress={onkey} />
+<svelte:window onkeydown={onkey} onkeypress={onkey} {onpointercancel} />
 
 <main>
   <h1>{APP_NAME}</h1>
   <p class="sum" bind:this={sumPlace}>Sum: <span data-testid="sum">{shownSum}</span></p>
-  <p class="answer">Answer: <output data-testid="answer">{now.answer}</output></p>
-  <p class="problem" role="alert">{now.problem}</p>
+  <div class="result">
+    <p>Answer: <output data-testid="answer">{now.answer}</output></p>
+    <p class="problem" role="alert">{now.problem}</p>
+  </div>
   <div class="buttons">
     {#each KEYS as key (key)}
       <!-- A mouse click must not leave the button selected, or Enter would press it again. -->
@@ -61,6 +88,8 @@
         class={{ wide: key === 'C' || key === '0' }}
         aria-label={NAMES[key]}
         onmousedown={(event) => event.preventDefault()}
+        ontouchstart={(event) => ontouch(event, key)}
+        ontouchend={(event) => onlift(event, key)}
         onclick={() => use(key)}
       >
         {key === 'Backspace' ? '⌫' : key}
@@ -75,35 +104,44 @@
     margin: 0 auto;
   }
 
-  /* Each text has a place of a fixed height, with room for the longest answer and message. So the
-     buttons below never move, and a second click cannot hit another one. A long sum scrolls. */
   p {
-    margin: 0.5rem 0;
-    overflow-y: auto;
+    margin: 0;
     overflow-wrap: anywhere;
     line-height: 1.5rem;
   }
 
-  .sum,
-  .problem {
+  /* The texts have places of a fixed height, so that the buttons below never move and a second click
+     cannot hit another one. A long sum scrolls. */
+  .sum {
     height: 4.5rem;
+    margin-bottom: 0.5rem;
+    overflow-y: auto;
   }
 
-  .answer {
-    height: 3rem;
+  /* An answer and a message are never there together, so they share a place. It has room for the
+     longest answer, also on a small phone with letters twice their usual size. With even larger ones
+     it grows: part of an answer must never be hidden, because the rest looks like another answer. */
+  .result {
+    min-height: 6rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .problem {
+    max-height: 4.5rem;
+    overflow-y: auto;
   }
 
   .buttons {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.25rem;
+    /* On a phone, two quick taps are two key presses, not a zoom. */
+    touch-action: manipulation;
   }
 
   button {
     min-height: 3rem;
     font-size: 1.25rem;
-    /* On a phone, two quick taps are two key presses, not a zoom. */
-    touch-action: manipulation;
   }
 
   .wide {

@@ -9,8 +9,10 @@ appended to.
   does nothing else.
 - **`src/App.svelte`** is what people see. It passes each click and key press on, and shows the
   result. It works nothing out itself. How the buttons look and what a screen reader calls them is
-  here, and what they do is in `calculator.ts`. The buttons never move, so a second click cannot hit
-  the wrong one.
+  here, and what they do is in `calculator.ts`. Whatever the design, two things must stay true: the
+  buttons never move, so that a second click cannot hit the wrong one, and no part of an answer is
+  ever hidden. On a touch screen it follows each finger itself, because browsers lose taps that
+  overlap.
 - **`src/calculator.ts`** decides what each key does. Buttons and the keyboard share it. A typed
   character it does not know still goes into the sum, so that the math refuses it: dropping it would
   quietly make a different sum. A sign pressed after an answer carries on from that answer. After a
@@ -43,9 +45,9 @@ version is fetched in the background and takes over once every tootee window has
 ## Where data lives
 
 The last finished sum is in the browser's `localStorage`, on the person's device, under
-`tootee:last-sum`. Only the sum is stored, with its lines if it was carried on from a
-rounded answer; its answer is worked out again on opening. Missing,
-damaged or blocked storage means tootee opens empty.
+`tootee:last-sum`. Only the sum is stored, with all its lines if it was carried on from a rounded
+answer. Its answer is worked out again on opening. Missing, damaged or blocked storage means tootee
+opens empty.
 
 ## Where the rules are
 

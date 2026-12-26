@@ -16,7 +16,6 @@ const NAMES: Record<string, string> = {
   '.': 'Point',
   '=': 'Equals',
 };
-const BUTTONS = 'C⌫÷789×456−123+0.=';
 
 const button = (page: Page, key: string) =>
   page.getByRole('button', { name: NAMES[key] ?? key, exact: true });
@@ -69,28 +68,34 @@ test('1 + 2 = and then × 3 = is 9', async ({ page }) => {
 });
 
 // If they moved, a second click could hit another button than the one that was aimed at. The
-// smallest size is an old, small phone.
-for (const size of [
-  { width: 320, height: 568 },
-  { width: 1280, height: 720 },
+// narrowest screen is that of an old, small phone. 32 is letters at twice their usual size, which
+// people can set in their browser.
+for (const { width, letters } of [
+  { width: 320, letters: 16 },
+  { width: 320, letters: 32 },
+  { width: 1280, letters: 16 },
 ]) {
-  test(`the buttons never move, and are easy to hit, at ${size.width} wide`, async ({ page }) => {
-    await page.setViewportSize(size);
-    const places = async () => {
-      const boxes = await Promise.all([...BUTTONS].map((key) => button(page, key).boundingBox()));
-      return boxes.map((box) => box ?? { x: 0, y: 0, width: 0, height: 0 });
-    };
-    /** Nothing the answer or the message says may be hidden. A cut-off answer looks like another. */
-    const isAllVisible = async () => {
-      for (const text of [answer(page), page.getByRole('alert')]) {
-        const hidden = await text.evaluate((element) => {
-          const box = element.closest('p') ?? element;
-          return box.scrollHeight > box.clientHeight || box.scrollWidth > box.clientWidth;
-        });
-        expect(hidden).toBe(false);
-      }
+  test(`the buttons never move, screen ${width} wide, letters of ${letters}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.addStyleTag({ content: `html { font-size: ${letters}px; }` });
+    /** Where each button is, counted from the top of the page, because the page itself may scroll. */
+    const places = () =>
+      page.getByRole('button').evaluateAll((buttons) =>
+        buttons.map((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return { x, y: y + window.scrollY, width, height };
+        }),
+      );
+    /** No part of an answer may be hidden. A cut-off answer looks like another one. */
+    const expectWholeAnswer = async () => {
+      const hidden = await answer(page).evaluate((element) => {
+        const box = element.closest('p') ?? element;
+        return box.scrollHeight > box.clientHeight || box.scrollWidth > box.clientWidth;
+      });
+      expect(hidden).toBe(false);
     };
     const atFirst = await places();
+    expect(atFirst).toHaveLength(18);
     for (const { width, height } of atFirst) {
       expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
     }
@@ -98,17 +103,16 @@ for (const size of [
     await click(page, '5÷0=');
     await expect(page.getByRole('alert')).not.toBeEmpty();
     expect(await places()).toEqual(atFirst);
-    await isAllVisible();
 
     // The longest answers there are: 30 digits, and a rounded one with a long power.
     await page.keyboard.type('C-0.' + '7'.repeat(30) + '=');
     await expect(answer(page)).toHaveText('−0.' + '7'.repeat(30));
     expect(await places()).toEqual(atFirst);
-    await isAllVisible();
+    await expectWholeAnswer();
     await page.keyboard.type('C-.' + '0'.repeat(990) + '7/3=');
     await expect(answer(page)).toHaveText('≈−2.33333333333333×10⁻⁹⁹¹');
     expect(await places()).toEqual(atFirst);
-    await isAllVisible();
+    await expectWholeAnswer();
     // The sum is longer than its place, so its end, where the typing happens, is what shows.
     const isAtEnd = await sum(page).evaluate((element) => {
       const box = element.closest('p') ?? element;
@@ -124,15 +128,123 @@ for (const size of [
     await click(page, '1=');
     await expect(page.getByRole('alert')).toContainText('rounded');
     expect(await places()).toEqual(atFirst);
-    await isAllVisible();
   });
 }
+
+test.describe('on a touch screen', () => {
+  // Lower than the page, so that a finger can scroll it.
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 400 } });
+
+  type Finger = { x: number; y: number; id: number };
+
+  /** Gives a way to put fingers down, move them and lift them, one step at a time. */
+  async function fingers(page: Page) {
+    const devtools = await page.context().newCDPSession(page);
+    return {
+      on: async (key: string, id: number): Promise<Finger> => {
+        // Fingers can only touch what is on the screen.
+        await button(page, key).scrollIntoViewIfNeeded();
+        const box = await button(page, key).boundingBox();
+        if (!box) throw new Error(`there is no button ${key}`);
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2, id };
+      },
+      /** For a start or a move: every finger that is down. For the end: those that lift. */
+      send: (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: Finger[]) =>
+        devtools.send('Input.dispatchTouchEvent', { type, touchPoints }),
+    };
+  }
+
+  test('each tap counts once', async ({ page }) => {
+    for (const key of '7×8=') await button(page, key).tap();
+    await expect(sum(page)).toHaveText('7×8');
+    await expect(answer(page)).toHaveText('56');
+  });
+
+  // Quick typing with two thumbs does this. Browsers send no click then, so 12 would become nothing.
+  // Which finger lifts first says nothing: 12 must not become 21 either.
+  for (const lifted of ['first', 'second']) {
+    test(`two taps that overlap both count, in order, if the ${lifted} lifts first`, async ({
+      page,
+    }) => {
+      const { on, send } = await fingers(page);
+      const [first, second] = [await on('1', 1), await on('2', 2)];
+      await send('touchStart', [first]);
+      await send('touchStart', [first, second]);
+      await send('touchEnd', [lifted === 'first' ? first : second]);
+      await send('touchEnd', []);
+      await button(page, '3').tap();
+      await expect(sum(page)).toHaveText('123');
+    });
+  }
+
+  test('a slide while a thumb rests on the screen adds nothing to the next tap', async ({
+    page,
+  }) => {
+    // Everything fits, so nothing scrolls away from under the fingers.
+    await page.setViewportSize({ width: 360, height: 740 });
+    const { on, send } = await fingers(page);
+    const slid = await on('8', 2);
+    const tapped = await on('1', 3);
+    // On the texts, above the buttons.
+    const thumb = { x: 200, y: 10, id: 1 };
+    await send('touchStart', [thumb]);
+    await send('touchStart', [thumb, slid]);
+    for (let step = 1; step <= 10; step++) {
+      await send('touchMove', [thumb, { ...slid, x: slid.x + 10 * step }]);
+    }
+    await send('touchEnd', [slid]);
+    await send('touchStart', [thumb, tapped]);
+    await send('touchEnd', [tapped]);
+    await send('touchEnd', []);
+    await expect(sum(page)).toHaveText('1');
+  });
+
+  // `moves` is how far each finger goes at each step. The last part proves that the browser really
+  // did scroll or zoom, or the test would prove nothing.
+  for (const { gesture, keys, moves, proof } of [
+    { gesture: 'scrolling', keys: '8', moves: [[0, -10]], proof: () => window.scrollY > 0 },
+    { gesture: 'sliding off a button', keys: '8', moves: [[10, 0]], proof: () => true },
+    {
+      gesture: 'zooming with two fingers',
+      keys: '46',
+      moves: [
+        [-5, 0],
+        [5, 0],
+      ],
+      proof: () => (window.visualViewport?.scale ?? 1) > 1,
+    },
+  ]) {
+    test(`${gesture} presses nothing`, async ({ page }) => {
+      const { on, send } = await fingers(page);
+      const down: Finger[] = [];
+      for (const [index, key] of [...keys].entries()) down.push(await on(key, index + 1));
+      for (let count = 1; count <= down.length; count++) {
+        await send('touchStart', down.slice(0, count));
+      }
+      for (let step = 1; step <= 10; step++) {
+        const moved = down.map((finger, index) => {
+          const [x = 0, y = 0] = moves[index] ?? [];
+          return { ...finger, x: finger.x + x * step, y: finger.y + y * step };
+        });
+        await send('touchMove', moved);
+      }
+      await send('touchEnd', []);
+      await expect.poll(() => page.evaluate(proof)).toBe(true);
+      await expect(sum(page)).toBeEmpty();
+    });
+  }
+});
 
 test('typing 0.1 + 0.2 and Enter shows exactly 0.3', async ({ page }) => {
   await page.keyboard.type('0.1+0.2');
   await expect(sum(page)).toHaveText('0.1+0.2');
   await page.keyboard.press('Enter');
   await expect(answer(page)).toHaveText('0.3');
+});
+
+test('every button puts in what it says', async ({ page }) => {
+  await click(page, '−9876543210.5÷4×3−2+1');
+  await expect(sum(page)).toHaveText('−9876543210.5÷4×3−2+1');
 });
 
 test('every sign has a button, and × goes before +', async ({ page }) => {

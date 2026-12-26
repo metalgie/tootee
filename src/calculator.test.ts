@@ -80,6 +80,8 @@ test('a wrong sign after a rounded answer can be swapped, and still counts for a
   expect(back(swapped)).toEqual({ sum: '1+1÷3' });
   expect(pressAll('=', swapped)).toEqual({ sum: '1+1÷3', answer: '≈1.33333333333333' });
   expect(pressAll('=×3=', swapped)).toEqual({ sum: '1+1÷3\n×3', answer: '4' });
+  // A space typed in between says nothing, and must not leave an empty pair of brackets.
+  expect(pressAll(' =×3=', swapped)).toEqual({ sum: '1+1÷3\n×3', answer: '4' });
 });
 
 test('random steps, each followed by =, are worked out exactly from left to right', async () => {
