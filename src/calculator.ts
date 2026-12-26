@@ -19,22 +19,38 @@ export function press(now: Calculator, key: string): Calculator {
   return { sum: (now.answer === undefined ? now.sum : '') + key };
 }
 
-type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'altKey' | 'metaKey'>;
+type KeyPress = Pick<KeyboardEvent, 'type' | 'key' | 'code' | 'ctrlKey' | 'altKey' | 'metaKey'>;
 
-/** What to give `press` for a key on the keyboard, or nothing if the key is not for tootee. */
-export function keyFor({ key, code, ctrlKey, altKey, metaKey }: KeyPress): string | undefined {
+/**
+ * What to give `press` for something that happened on the keyboard, or nothing if it is not for
+ * tootee.
+ *
+ * Browsers report two things. `keydown` says that a key went down. `keypress` says that a character
+ * was typed, in whatever way, such as Alt and a number on Windows. So characters come from
+ * `keypress`, and keys that type nothing, such as Backspace, from `keydown`.
+ */
+export function keyFor(event: KeyPress): string | undefined {
+  const { type, key, code, ctrlKey, altKey, metaKey } = event;
   // Browser shortcuts, such as Ctrl and + to zoom, stay the browser's.
-  if (ctrlKey || altKey || metaKey) return undefined;
-  if (key === 'Enter') return '=';
-  if (key === 'Escape' || key === 'c') return 'C';
-  if (key === 'Backspace') return key;
-  // In many countries this key types a comma, but the person means the decimal point.
-  if (code === 'NumpadDecimal' && key === ',') return '.';
+  if (ctrlKey || metaKey) return undefined;
+
+  if (type === 'keypress') {
+    // Alt with a plain letter is a shortcut too. A Mac types characters such as ÷ with Alt.
+    if (altKey && /^[ -~]$/.test(key)) return undefined;
+    if (key === 'c') return 'C';
+    // In many countries this key types a comma, but the person means the decimal point.
+    if (code === 'NumpadDecimal' && key === ',') return '.';
+    // The browser knows that something was typed, but not what.
+    if (key === '' || key === 'Unidentified') return '?';
+    // Every other character goes into the sum, even one tootee cannot read. Leaving it out would
+    // join the digits around it: 1,5+2,5 would become 15+25. This way the math refuses it instead.
+    return key.length === 1 ? key : undefined;
+  }
+
   // An accent key, such as ^ on many keyboards. The browser does not say which one it is.
   if (key === 'Dead') return '?';
-  // Every other character goes into the sum, even one tootee cannot read. Leaving it out would join
-  // the digits around it: 1,5+2,5 would become 15+25. This way the math refuses it instead.
-  // Only spaces are left out, because they mean nothing in a sum. Keys that type nothing, such as
-  // Tab, have a name longer than one letter.
-  return key.length === 1 && key !== ' ' ? key : undefined;
+  if (altKey) return undefined;
+  if (key === 'Enter') return '=';
+  if (key === 'Escape') return 'C';
+  return key === 'Backspace' ? key : undefined;
 }

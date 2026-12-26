@@ -41,6 +41,30 @@ test('Enter on a button reached with Tab presses that button, once', async ({ pa
   await expect(answer(page)).toBeEmpty();
 });
 
+test('Space on a button reached with Tab presses that button, and adds no space', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: '7', exact: true }).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.type('+1');
+  await expect(sum(page)).toHaveText('7+1');
+});
+
+test('a character typed by its number, as Windows allows, is not lost', async ({
+  page,
+  context,
+}) => {
+  // Alt and 0247 on the number pad types ÷. It arrives as a character without a key of its own, so
+  // it is sent that way here. Lost, 6÷2+1 would be answered as 62+1.
+  const devtools = await context.newCDPSession(page);
+  await page.keyboard.type('6');
+  await devtools.send('Input.dispatchKeyEvent', { type: 'char', text: '÷', key: '÷' });
+  await page.keyboard.type('2+1');
+  await page.keyboard.press('Enter');
+  await expect(sum(page)).toHaveText('6÷2+1');
+  await expect(answer(page)).toBeEmpty();
+});
+
 test('an unfinished sum gets a message, not an answer', async ({ page }) => {
   await click(page, '1+=');
   await expect(page.getByRole('alert')).toContainText('two numbers');

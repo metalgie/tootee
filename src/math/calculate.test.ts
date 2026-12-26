@@ -34,17 +34,30 @@ test.each([
   ['007+1', '8'],
   ['.1+.2', '0.3'],
   ['5.+1', '6'],
-])('reads the short way of writing %s', (sum, answer) => {
+  [' 0.1 + 0.2 ', '0.3'],
+])('reads the other ways of writing a sum: "%s"', (sum, answer) => {
   expect(calculate(sum)).toEqual({ answer });
 });
 
 // Refusing is always better than guessing: a guess could be a wrong answer.
-test.each(['', '+', '1', '1+', '+1', '1+2+3', '1..2+3', '.+1', '1,5+2', '1e5+1', '0x1+1', '1-1'])(
-  'refuses "%s" instead of guessing',
-  (sum) => {
-    expect(calculate(sum)).toEqual({ problem: expect.any(String) });
-  },
-);
+test.each([
+  '',
+  '+',
+  '1',
+  '1+',
+  '+1',
+  '1+2+3',
+  '1..2+3',
+  '.+1',
+  '1,5+2',
+  '1e5+1',
+  '1 2+3',
+  '1+2 3',
+  '0x1+1',
+  '1-1',
+])('refuses "%s" instead of guessing', (sum) => {
+  expect(calculate(sum)).toEqual({ problem: expect.any(String) });
+});
 
 test('never runs typed text as code', () => {
   expect(calculate('alert(1)+1')).toHaveProperty('problem');

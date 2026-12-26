@@ -11,7 +11,8 @@ export const MAX_SUM_LENGTH = 1000;
 export function calculate(sum: string): Outcome {
   if (sum.length > MAX_SUM_LENGTH) return { problem: 'That sum is too long.' };
 
-  const numbers = sum.split('+').map(parseNumber);
+  // Spaces around a number are fine. Inside one they are refused: 1 2 may be 12 or a forgotten +.
+  const numbers = sum.split('+').map((text) => parseNumber(text.trim()));
   const [first, second] = numbers;
   // Anything unclear is refused: a guess could be a wrong answer.
   if (numbers.length !== 2 || !first || !second) {

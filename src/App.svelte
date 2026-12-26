@@ -13,15 +13,16 @@
     if (key === '=' && now.answer !== undefined) saveSum(now.sum);
   }
 
-  function onkeydown(event: KeyboardEvent) {
-    // Enter on a button that was reached with Tab already presses that button.
-    if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) return;
+  function onkey(event: KeyboardEvent) {
+    // Enter and Space on a button that was reached with Tab already press that button.
+    const pressesButton = event.key === 'Enter' || event.key === ' ';
+    if (pressesButton && event.target instanceof HTMLButtonElement) return;
     const key = keyFor(event);
     if (key !== undefined) use(key);
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window onkeydown={onkey} onkeypress={onkey} />
 
 <main>
   <h1>{APP_NAME}</h1>
