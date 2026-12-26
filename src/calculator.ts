@@ -47,10 +47,29 @@ export function press(now: Calculator, key: string): Calculator {
   return { sum: (isPlainNumber ? now.answer : `${now.sum}\n`) + key };
 }
 
+/** Chinese and Japanese keyboards can type wide letters: ＋ is the same sign as +. */
+export const toNarrow = (text: string) =>
+  text.replace(/[！-～]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0));
+
+/**
+ * Gives the screen as it is after characters that arrive without key presses, such as from the
+ * symbol panel of Windows. Each one counts as if its key was pressed, however many arrive at once.
+ */
+export const pressEach = (now: Calculator, text: string) =>
+  // In small letters, because a C in the middle would start over and leave only what comes after it.
+  [...toNarrow(text).toLowerCase()].reduce((next, character) => press(next, character), now);
+
 /** Keys that type nothing, but that some browsers report as typed anyway. */
 const NOT_TYPED = ['Enter', 'Escape', 'Backspace', 'Tab', 'Delete'];
 
-type KeyPress = Pick<KeyboardEvent, 'type' | 'key' | 'code' | 'ctrlKey' | 'altKey' | 'metaKey'>;
+/** What the digits and the point on the number pad become with Num Lock off. */
+const PAD_WITHOUT_NUM_LOCK =
+  /^(Insert|End|Home|Page(Up|Down)|Arrow(Up|Down|Left|Right)|Clear|Delete)$/;
+
+type KeyPress = Pick<
+  KeyboardEvent,
+  'type' | 'key' | 'code' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'
+>;
 
 /**
  * What to give `press` for something that happened on the keyboard, or nothing if it is not for
@@ -61,7 +80,7 @@ type KeyPress = Pick<KeyboardEvent, 'type' | 'key' | 'code' | 'ctrlKey' | 'altKe
  * `keypress`, and keys that type nothing, such as Backspace, from `keydown`.
  */
 export function keyFor(event: KeyPress): string | undefined {
-  const { type, key, code, ctrlKey, altKey, metaKey } = event;
+  const { type, key, code, ctrlKey, altKey, metaKey, shiftKey } = event;
   // Browser shortcuts, such as Ctrl and + to zoom, stay the browser's.
   if (ctrlKey || metaKey) return undefined;
 
@@ -82,7 +101,13 @@ export function keyFor(event: KeyPress): string | undefined {
   // An accent key, such as ^ on many keyboards. The browser does not say which one it is.
   if (key === 'Dead') return '?';
   if (altKey) return undefined;
+  // With Num Lock off, the number pad moves around the page instead of typing. In a calculator the
+  // person means the digits, and without them 1+25 would become 1+.
+  const pad = /^Numpad(\d|Decimal)$/.exec(code)?.[1];
+  if (pad && PAD_WITHOUT_NUM_LOCK.test(key)) return pad === 'Decimal' ? '.' : pad;
   if (key === 'Enter') return '=';
-  if (key === 'Escape') return 'C';
-  return key === 'Backspace' ? key : undefined;
+  // Clear is on the number pad of a Mac.
+  if (key === 'Escape' || key === 'Clear') return 'C';
+  // There is no cursor to delete behind, so both do the same. With Shift, Delete means cut.
+  return key === 'Backspace' || (key === 'Delete' && !shiftKey) ? 'Backspace' : undefined;
 }

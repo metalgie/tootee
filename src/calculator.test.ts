@@ -1,8 +1,8 @@
 // What each key press does, tested without a page.
 import * as fc from 'fast-check';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { calculate } from './math/calculate';
-import { keyFor, KEYS, press, showSum, START, type Calculator } from './calculator';
+import { keyFor, KEYS, press, pressEach, showSum, START, type Calculator } from './calculator';
 
 const pressAll = (keys: string, from: Calculator = START) =>
   [...keys].reduce((now, key) => press(now, key), from);
@@ -42,6 +42,7 @@ test('a sign after an answer carries on from that answer', () => {
   expect(pressAll('1+1=−3=')).toEqual({ sum: '2−3', answer: '−1' });
   expect(pressAll('2-5=×2=')).toEqual({ sum: '−3×2', answer: '−6' });
   expect(pressAll('1+1=*4=')).toEqual({ sum: '2*4', answer: '8' });
+  expect(pressAll('5+7.5=×2=')).toEqual({ sum: '12.5×2', answer: '25' });
   expect(pressAll('1+1= - 3=')).toEqual({ sum: '2- 3', answer: '−1' });
 });
 
@@ -119,6 +120,7 @@ const key = (key: string, more = {}) => ({
   ctrlKey: false,
   altKey: false,
   metaKey: false,
+  shiftKey: false,
   ...more,
 });
 
@@ -205,6 +207,62 @@ test('Backspace takes away the last character, also after an answer or a problem
   expect(back(START)).toEqual({ sum: '' });
   // JavaScript counts 😀 as two characters. Half of one must not stay behind.
   expect(back(pressAll('2😀'))).toEqual({ sum: '2' });
+});
+
+test('Delete takes away the last character too, and Clear on a Mac starts over', () => {
+  expect(keyFor(key('Delete'))).toBe('Backspace');
+  expect(keyFor(key('Clear', { code: 'NumLock' }))).toBe('C');
+  // With Shift it is an old shortcut for cutting.
+  expect(keyFor(key('Delete', { shiftKey: true }))).toBeUndefined();
+});
+
+// Lost, 1+25 would be answered as 1+ and whatever was typed on the other keys.
+test('the number pad types numbers with Num Lock off too', () => {
+  const pad = {
+    Numpad0: ['Insert', '0'],
+    Numpad1: ['End', '1'],
+    Numpad2: ['ArrowDown', '2'],
+    Numpad3: ['PageDown', '3'],
+    Numpad4: ['ArrowLeft', '4'],
+    Numpad5: ['Clear', '5'],
+    Numpad6: ['ArrowRight', '6'],
+    Numpad7: ['Home', '7'],
+    Numpad8: ['ArrowUp', '8'],
+    Numpad9: ['PageUp', '9'],
+    NumpadDecimal: ['Delete', '.'],
+  };
+  for (const [code, [moves = '', types]] of Object.entries(pad)) {
+    expect(keyFor(key(moves, { code })), code).toBe(types);
+    // Alt and a number types a character by its number. Those digits are not for the sum.
+    expect(keyFor(key(moves, { code, altKey: true })), code).toBeUndefined();
+    // With Num Lock on, the digit itself comes as a typed character, and must not count twice.
+    expect(keyFor(key(types ?? '', { code, type: 'keydown' })), code).toBeUndefined();
+  }
+  // The same keys elsewhere on the keyboard are not digits.
+  expect(keyFor(key('Home', { code: 'Home' }))).toBeUndefined();
+});
+
+// The symbol panel of Windows, dictation and Japanese keyboards hand over text, not key presses.
+describe('characters that arrive without a key press', () => {
+  test('count the same as their keys, however many arrive at once', async () => {
+    // As a sum by itself, −5 would be the answer.
+    expect(pressEach(pressAll('1+2='), '−５=')).toEqual({ sum: '3−5', answer: '−2' });
+    // Without the space it would be 5÷05, and that is 1.
+    expect(pressEach(pressEach(pressAll('5÷0='), ' '), '5=')).toHaveProperty('problem');
+
+    const pieces = fc.array(fc.string({ unit: fc.constantFrom(...'0123456789.+-×÷≈,= ') }));
+    await fc.assert(
+      fc.property(pieces, (pieces) => {
+        const now = pieces.reduce((now, piece) => pressEach(now, piece), START);
+        expect(now).toEqual(pressAll(pieces.join('')));
+      }),
+    );
+  });
+
+  test('never start over halfway, as the key C does', () => {
+    // Otherwise 2 would be the answer.
+    expect(pressEach(START, '5+C2=')).toHaveProperty('problem');
+  });
 });
 
 test('other keys and browser shortcuts such as Ctrl and + are left alone', () => {
