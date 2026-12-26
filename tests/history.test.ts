@@ -109,6 +109,38 @@ test('a finger can pick a past sum, and sees it, also far down on a small screen
   await context.close();
 });
 
+test('a double tap on a past sum presses no button that comes under the finger', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 360, height: 560 },
+  });
+  const page = await context.newPage();
+  await page.goto('./');
+  await click(page, '1+1=C2+2=');
+  await entry(page, '1+1 = 2').scrollIntoViewIfNeeded();
+  const { x, y } = await boxOf(entry(page, '1+1 = 2'));
+  const tap = () => page.touchscreen.tap(x + 20, y + 20);
+  await tap();
+  // The page has scrolled, so a button of the calculator is there now. Otherwise this proves nothing.
+  const isOnButton = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x, y)?.closest('.buttons button') != null,
+    [x + 20, y + 20] as const,
+  );
+  expect(isOnButton).toBe(true);
+  await tap();
+  await expect(sum(page)).toHaveText('1+1');
+  // A tap on another button counts at once, and after a moment the same place counts again.
+  await button(page, '+').tap();
+  await expect(sum(page)).toHaveText('2+');
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 600)));
+  await tap();
+  await expect(sum(page)).toHaveText(/^2\+.$/);
+  await context.close();
+});
+
 test('clearing asks first, then clears the screen and the device for good', async ({ page }) => {
   await click(page, '1+1=C2+2=');
   await clear(page).click();

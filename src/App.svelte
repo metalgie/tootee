@@ -84,6 +84,7 @@
     }
     const clicked = buttonAt(event);
     clickedInHistory = clicked?.closest('.history') ? clicked : null;
+    if (clickedInHistory) lastInHistory = event;
   }
 
   function onclick(event: MouseEvent) {
@@ -134,10 +135,19 @@
   // touched and do not count yet, in the order the fingers came down: 12 must never become 21.
   let touched: string[] = [];
 
+  // A finger that taps a past sum twice must not press the button that the page has scrolled under it
+  // in between. A touch has no `detail` that tells, so this compares the time and the place.
+  let lastInHistory: MouseEvent | undefined;
+  function isSecondTap({ changedTouches: [finger], timeStamp }: TouchEvent) {
+    if (!finger || !lastInHistory || timeStamp - lastInHistory.timeStamp > 500) return false;
+    const { clientX, clientY } = lastInHistory;
+    return Math.hypot(finger.clientX - clientX, finger.clientY - clientY) < 30;
+  }
+
   function ontouch(event: TouchEvent, key: string) {
     // With no other finger on the screen, nothing else can still be waiting.
     if (event.touches.length === 1) touched = [];
-    touched.push(key);
+    if (!isSecondTap(event)) touched.push(key);
   }
 
   function onlift(event: TouchEvent, key: string) {
