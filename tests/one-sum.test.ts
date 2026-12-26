@@ -154,6 +154,14 @@ test.describe('on a touch screen', () => {
     };
   }
 
+  test('no keyboard is asked for on the screen, because the buttons are there', async ({
+    page,
+  }) => {
+    await button(page, '7').tap();
+    await expect(sum(page)).toHaveText('7');
+    await expect(page.locator('input:focus')).toHaveCount(0);
+  });
+
   test('each tap counts once', async ({ page }) => {
     for (const key of '7×8=') await button(page, key).tap();
     await expect(sum(page)).toHaveText('7×8');
@@ -313,6 +321,144 @@ test('a character typed by its number, as Windows allows, is not lost', async ({
   await page.keyboard.press('Enter');
   await expect(sum(page)).toHaveText('6÷2+1');
   await expect(answer(page)).toHaveText('4');
+});
+
+test('a sum on the number pad, with Num Lock off and on', async ({ page }) => {
+  // Without Shift, the test browser acts as if Num Lock is off: 7 is Home, and 1 is End.
+  for (const key of ['7', '1', 'Subtract', '2', 'Enter']) await page.keyboard.press(`Numpad${key}`);
+  await expect(sum(page)).toHaveText('71-2');
+  await expect(answer(page)).toHaveText('69');
+  await page.keyboard.press('Escape');
+  for (const key of ['Shift+Numpad7', 'Shift+NumpadDecimal', 'Shift+Numpad5', 'NumpadMultiply']) {
+    await page.keyboard.press(key);
+  }
+  await page.keyboard.type('2=');
+  await expect(sum(page)).toHaveText('7.5*2');
+  await expect(answer(page)).toHaveText('15');
+});
+
+test('Delete and Escape work, also when a button was reached with Tab', async ({ page }) => {
+  await button(page, '7').focus();
+  await page.keyboard.type('123');
+  await page.keyboard.press('Delete');
+  await expect(sum(page)).toHaveText('12');
+  await page.keyboard.press('Escape');
+  await expect(sum(page)).toBeEmpty();
+});
+
+// The Windows symbol panel, dictation and some keyboards on a screen do this. `insertText` puts text
+// in the page without any key press.
+test('characters that arrive without a key press are not lost', async ({ page }) => {
+  await page.keyboard.type('6');
+  await page.keyboard.insertText('÷');
+  await page.keyboard.type('2+1');
+  await expect(sum(page)).toHaveText('6÷2+1');
+  // Also after clicking a button, and after clicking next to them.
+  await click(page, '+');
+  await page.keyboard.insertText('5');
+  await page.getByRole('heading').click();
+  await page.keyboard.insertText('−');
+  await page.keyboard.type('1');
+  await page.keyboard.insertText('=');
+  await expect(sum(page)).toHaveText('6÷2+1+5−1');
+  await expect(answer(page)).toHaveText('8');
+  // Undo must not bring any of it back a second time.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(sum(page)).toHaveText('6÷2+1+5−1');
+});
+
+test('characters that are put together first, as in Japanese, count once', async ({ page }) => {
+  const devtools = await page.context().newCDPSession(page);
+  await page.keyboard.type('4+');
+  for (const text of ['１', '１２']) {
+    await devtools.send('Input.imeSetComposition', { text, selectionStart: 0, selectionEnd: 0 });
+  }
+  await expect(sum(page)).toHaveText('4+');
+  await devtools.send('Input.insertText', { text: '１２' });
+  await expect(sum(page)).toHaveText('4+12');
+});
+
+test.describe('pasting', () => {
+  test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+  async function paste(page: Page, text: string, html?: string) {
+    await page.evaluate(
+      async ([text, html]) => {
+        const items: Record<string, string> = { 'text/plain': text ?? '' };
+        if (html) items['text/html'] = html;
+        await navigator.clipboard.write([new ClipboardItem(items)]);
+      },
+      [text, html],
+    );
+    await page.keyboard.press('ControlOrMeta+v');
+  }
+
+  test('a pasted sum is read, also with a button reached with Tab', async ({ page }) => {
+    await paste(page, ' 0.1 + 0.2\n');
+    await page.keyboard.press('Enter');
+    await expect(answer(page)).toHaveText('0.3');
+    await button(page, '7').focus();
+    await paste(page, '1÷4=');
+    await expect(answer(page)).toHaveText('0.25');
+    await page.reload();
+    await expect(answer(page)).toHaveText('0.25');
+  });
+
+  test('a pasted sum that it cannot read is refused', async ({ page }) => {
+    await paste(page, '1,5+2,5');
+    await page.keyboard.press('Enter');
+    await expect(sum(page)).toHaveText('1,5+2,5');
+    await expect(page.getByRole('alert')).toContainText('cannot read');
+  });
+
+  test('small raised digits are refused, because as plain text 2³ becomes 23', async ({ page }) => {
+    for (const html of [
+      '2<sup>3</sup>+1',
+      '2<span style="vertical-align: super">3</span>+1',
+      '<math><msup><mn>2</mn><mn>3</mn></msup></math>+1',
+    ]) {
+      await paste(page, '23+1', html);
+      await expect(page.getByRole('alert')).not.toBeEmpty();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('alert')).not.toBeEmpty();
+      await expect(answer(page)).toBeEmpty();
+      await page.keyboard.press('Escape');
+    }
+    await paste(page, '23+1', '<b style="vertical-align: middle">23</b>+1');
+    await page.keyboard.press('Enter');
+    await expect(answer(page)).toHaveText('24');
+  });
+
+  test('copying the answer with the mouse and the keyboard works', async ({ page }) => {
+    await click(page, '1÷4=');
+    await answer(page).dblclick();
+    await page.keyboard.press('ControlOrMeta+c');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('0.25');
+    // And typing goes on afterwards.
+    await page.keyboard.type('5+1');
+    await page.keyboard.insertText('0');
+    await expect(sum(page)).toHaveText('5+10');
+  });
+});
+
+test('shortcuts of the browser, such as zoom and reload, stay with the browser', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    window.addEventListener('keydown', (event) => {
+      event.stopImmediatePropagation();
+      document.body.dataset.taken = `${event.key} ${event.defaultPrevented}`;
+      // Now that it is written down, keep the browser from really doing it.
+      event.preventDefault();
+    });
+  });
+  for (const key of ['+', '-', '0', 'c', 'r', 'v', 'z', 'Enter']) {
+    await page.keyboard.press(`Control+${key}`);
+    await expect(page.locator('body')).toHaveAttribute('data-taken', `${key} false`);
+  }
+  await page.keyboard.press('F5');
+  await expect(page.locator('body')).toHaveAttribute('data-taken', 'F5 false');
+  await expect(sum(page)).toBeEmpty();
 });
 
 test('an unfinished sum gets a message, not an answer', async ({ page }) => {

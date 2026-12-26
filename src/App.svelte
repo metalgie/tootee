@@ -1,7 +1,7 @@
 <!-- The whole page. Plain on purpose: the real design comes later, once the owner has picked one. -->
 <script lang="ts">
   import { APP_NAME } from './app-info';
-  import { keyFor, KEYS, press, showSum, START, type Calculator } from './calculator';
+  import { insert, keyFor, KEYS, press, showSum, START, type Calculator } from './calculator';
   import { loadSum, saveSum } from './saved-sum';
 
   // What a screen reader says for a button. The digits say themselves.
@@ -21,12 +21,48 @@
   let now = $state.raw<Calculator>(loadSum() ?? START);
   const shownSum = $derived(showSum(now.sum));
 
-  function use(key: string) {
-    now = press(now, key);
-    if (key === '=' && now.answer !== undefined) saveSum(now.sum);
+  function show(next: Calculator) {
+    now = next;
+    if (now.answer !== undefined) saveSum(now.sum);
+    listen();
+  }
+
+  const use = (key: string) => show(press(now, key));
+
+  // Some characters arrive without any key press, such as from the symbol panel of Windows. A browser
+  // only gives those to a text field. So there is one that nobody sees, and it is emptied at once.
+  let field: HTMLInputElement;
+
+  function onfield(event: Event) {
+    // Japanese and others are put together from several keys first. Wait until that is done.
+    if (event instanceof InputEvent && event.isComposing) return;
+    const text = field.value;
+    field.value = '';
+    if (text) show(insert(now, text));
+  }
+
+  /** Makes the field receive what is typed, unless a button was reached with Tab. */
+  function listen() {
+    // Not on a phone or tablet: there the buttons are for typing, and a field may bring up a keyboard
+    // or a bar over them.
+    if (document.activeElement !== document.body || !matchMedia('(pointer: fine)').matches) return;
+    field.focus({ preventScroll: true });
+  }
+
+  function onclick() {
+    // Someone who has just selected the answer wants to copy it. The field would undo that.
+    if (getSelection()?.type !== 'Range') listen();
+  }
+
+  function onpaste(event: ClipboardEvent) {
+    event.preventDefault();
+    const text = event.clipboardData?.getData('text/plain');
+    if (text) show(insert(now, text, event.clipboardData?.getData('text/html')));
   }
 
   function onkey(event: KeyboardEvent) {
+    // These keys are for the characters that are still being put together.
+    if (event.isComposing) return;
     // Enter and Space on a button that was reached with Tab already press that button.
     const pressesButton = event.key === 'Enter' || event.key === ' ';
     if (pressesButton && event.target instanceof HTMLButtonElement) return;
@@ -34,7 +70,8 @@
     if (key === undefined) return;
     // Tells the browser that a typed character is taken. Firefox opens a search bar on /, and the
     // rest of the sum would end up in there.
-    if (event.type === 'keypress') event.preventDefault();
+    // The number pad would scroll the page with Num Lock off.
+    if (event.type === 'keypress' || event.code.startsWith('Numpad')) event.preventDefault();
     use(key);
   }
 
@@ -63,6 +100,9 @@
     touched = [];
   }
 
+  // Once, when the page is there.
+  $effect(listen);
+
   // A sum longer than its place shows its end, because that is where the typing happens. Svelte runs
   // this again each time the sum changes.
   let sumPlace: HTMLElement;
@@ -71,10 +111,21 @@
   });
 </script>
 
-<svelte:window onkeydown={onkey} onkeypress={onkey} {onpointercancel} />
+<svelte:window onkeydown={onkey} onkeypress={onkey} {onpaste} {onclick} {onpointercancel} />
 
 <main>
   <h1>{APP_NAME}</h1>
+  <input
+    class="field"
+    bind:this={field}
+    aria-label="Type or paste a sum"
+    inputmode="none"
+    autocomplete="off"
+    autocapitalize="off"
+    spellcheck="false"
+    oninput={onfield}
+    oncompositionend={onfield}
+  />
   <p class="sum" bind:this={sumPlace}>Sum: <span data-testid="sum">{shownSum}</span></p>
   <div class="result">
     <p>Answer: <output data-testid="answer">{now.answer}</output></p>
@@ -108,6 +159,21 @@
     margin: 0;
     overflow-wrap: anywhere;
     line-height: 1.5rem;
+  }
+
+  /* Out of sight, but still there for the browser and for screen readers. */
+  .field {
+    position: absolute;
+    width: 1px;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Shows that typing goes into the sum. */
+  .field:focus-visible + .sum {
+    outline: 1px solid;
   }
 
   /* The texts have places of a fixed height, so that the buttons below never move and a second click

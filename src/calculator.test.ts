@@ -1,8 +1,8 @@
 // What each key press does, tested without a page.
 import * as fc from 'fast-check';
-import { expect, test } from 'vitest';
-import { calculate } from './math/calculate';
-import { keyFor, KEYS, press, showSum, START, type Calculator } from './calculator';
+import { describe, expect, test } from 'vitest';
+import { calculate, MAX_SUM_LENGTH } from './math/calculate';
+import { insert, keyFor, KEYS, press, showSum, START, type Calculator } from './calculator';
 
 const pressAll = (keys: string, from: Calculator = START) =>
   [...keys].reduce((now, key) => press(now, key), from);
@@ -119,6 +119,7 @@ const key = (key: string, more = {}) => ({
   ctrlKey: false,
   altKey: false,
   metaKey: false,
+  shiftKey: false,
   ...more,
 });
 
@@ -205,6 +206,98 @@ test('Backspace takes away the last character, also after an answer or a problem
   expect(back(START)).toEqual({ sum: '' });
   // JavaScript counts 😀 as two characters. Half of one must not stay behind.
   expect(back(pressAll('2😀'))).toEqual({ sum: '2' });
+});
+
+test('Delete takes away the last character too, and Clear on a Mac starts over', () => {
+  expect(keyFor(key('Delete'))).toBe('Backspace');
+  expect(keyFor(key('Clear', { code: 'NumLock' }))).toBe('C');
+  // With Shift it is an old shortcut for cutting.
+  expect(keyFor(key('Delete', { shiftKey: true }))).toBeUndefined();
+});
+
+// Lost, 1+25 would be answered as 1+ and whatever was typed on the other keys.
+test('the number pad types numbers with Num Lock off too', () => {
+  const pad = {
+    Numpad0: ['Insert', '0'],
+    Numpad1: ['End', '1'],
+    Numpad2: ['ArrowDown', '2'],
+    Numpad3: ['PageDown', '3'],
+    Numpad4: ['ArrowLeft', '4'],
+    Numpad5: ['Clear', '5'],
+    Numpad6: ['ArrowRight', '6'],
+    Numpad7: ['Home', '7'],
+    Numpad8: ['ArrowUp', '8'],
+    Numpad9: ['PageUp', '9'],
+    NumpadDecimal: ['Delete', '.'],
+  };
+  for (const [code, [moves = '', types]] of Object.entries(pad)) {
+    expect(keyFor(key(moves, { code })), code).toBe(types);
+    // Alt and a number types a character by its number. Those digits are not for the sum.
+    expect(keyFor(key(moves, { code, altKey: true })), code).toBeUndefined();
+    // With Num Lock on, the digit itself comes as a typed character, and must not count twice.
+    expect(keyFor(key(types ?? '', { code, type: 'keydown' })), code).toBeUndefined();
+  }
+  // The same keys elsewhere on the keyboard are not digits.
+  expect(keyFor(key('Home', { code: 'Home' }))).toBeUndefined();
+});
+
+describe('text that arrives all at once, such as pasted text', () => {
+  const answered = pressAll('1+1=');
+
+  test.each([
+    ['0.1+0.2', '0.3'],
+    [' 0.1 + 0.2\n', '0.3'],
+    ['1+2\r\n+3', '6'],
+    ['1+2\n×3', '7'], // the line break of someone else's text is only a space
+    ['１＋２', '3'], // the wide letters of Chinese and Japanese keyboards
+  ])('%j is read as a sum', (text, answer) => {
+    expect(press(insert(START, text), '=')).toHaveProperty('answer', answer);
+  });
+
+  test.each(['1,5+2,5', '1 000+1', '$5+1', '2^3+1', '1+2=3', '=1+2', '1–2', '1\n2', '2\u200b3'])(
+    '%j is refused, never turned into another sum',
+    (text) => {
+      expect(press(insert(START, text), '=')).toHaveProperty('problem');
+      // Also when the person goes on with it.
+      expect(pressAll('+1=', insert(START, text))).toHaveProperty('problem');
+    },
+  );
+
+  test('goes behind an unfinished sum, as in any text field', () => {
+    expect(insert(pressAll('5×'), '2+1')).toEqual({ sum: '5×2+1' });
+    expect(insert(pressAll('5÷0='), '.5')).toEqual({ sum: '5÷0.5' });
+  });
+
+  test('is a sum of its own after an answer', () => {
+    // Carrying on would answer 2-5+2.
+    expect(insert(answered, '-5+2')).toEqual({ sum: '-5+2' });
+    expect(insert(answered, '7')).toEqual({ sum: '7' });
+  });
+
+  test('a sign alone after an answer carries on, as when it is typed', () => {
+    expect(insert(answered, '÷')).toEqual({ sum: '2÷' });
+    expect(insert(pressAll('1÷3='), '×')).toEqual({ sum: '1÷3\n×' });
+  });
+
+  test('= at the end works the sum out', () => {
+    expect(insert(START, '1+2 =\n')).toEqual({ sum: '1+2 ', answer: '3' });
+    expect(insert(pressAll('1+2'), '=')).toEqual({ sum: '1+2', answer: '3' });
+  });
+
+  test('nothing, or only spaces after an answer, changes nothing', () => {
+    expect(insert(answered, '')).toBe(answered);
+    expect(insert(answered, ' \n')).toBe(answered);
+    expect(insert(pressAll('1='), '')).toEqual(pressAll('1='));
+    expect(insert(pressAll('5÷0='), '')).toEqual(pressAll('5÷0='));
+  });
+
+  test('far too much is not taken in, and says so in the sum, so that nothing can be answered', () => {
+    // Cut off, or left out without a trace, it could be answered as another sum.
+    const stuck = insert(pressAll('12'), '1'.repeat(MAX_SUM_LENGTH + 1));
+    expect(stuck).toEqual({ sum: '12…', problem: expect.stringContaining('too long') });
+    expect(pressAll('+1=', stuck)).toHaveProperty('problem');
+    expect(press(stuck, 'Backspace')).toEqual({ sum: '12' });
+  });
 });
 
 test('other keys and browser shortcuts such as Ctrl and + are left alone', () => {

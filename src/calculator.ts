@@ -1,5 +1,5 @@
 // What each key does. Buttons and the keyboard both end up in `press`, so they cannot disagree.
-import { calculate, isSign } from './math/calculate';
+import { calculate, isSign, MAX_SUM_LENGTH } from './math/calculate';
 
 /** Every key that has a button. C starts over, and Backspace takes away the last character. */
 // prettier-ignore
@@ -47,10 +47,62 @@ export function press(now: Calculator, key: string): Calculator {
   return { sum: (isPlainNumber ? now.answer : `${now.sum}\n`) + key };
 }
 
+/** Stands for text that was left out. The math cannot read it, so no answer can come of the rest. */
+const LEFT_OUT = '…';
+
+/** Raised or lowered text. As plain text 2³ often becomes 23, which is another number. */
+const RAISED = /<(sup|sub|math)\b|vertical-align:\s*(super|sub)/i;
+
+/**
+ * Gives the screen as it is after text that arrives all at once: pasted, dictated, or picked from
+ * the symbol panel of Windows. `html` is the same text with its looks, if there is any.
+ *
+ * It goes in as if it were typed, with everything tootee cannot read, so that the math refuses it.
+ */
+export function insert(now: Calculator, text: string, html = ''): Calculator {
+  const before = now.answer === undefined ? now.sum : '';
+  if (text.length > MAX_SUM_LENGTH) {
+    return { sum: before + LEFT_OUT, problem: 'That text is too long for a sum.' };
+  }
+  if (RAISED.test(html)) {
+    return {
+      sum: before + LEFT_OUT,
+      problem: 'tootee cannot read raised or lowered text. Type the sum instead.',
+    };
+  }
+
+  const plain = text
+    // Chinese and Japanese keyboards can type wide letters: ＋ is the same sign as +.
+    .replace(/[！-～]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0))
+    // A line break in someone else's text is only a space. In a sum it would carry something on.
+    .replace(/\s+/g, ' ');
+  // As when typed, = at the end works the sum out. Anywhere else the math refuses it.
+  const written = plain.replace(/= ?$/, '');
+
+  let next = now;
+  if (written.trim() === '') {
+    // After an answer or a problem, spaces say nothing. In a sum they do: 1 2 is not 12.
+    if (written && !now.answer && !now.problem) next = { sum: now.sum + written };
+  } else if (now.answer !== undefined && isSign(written.trim())) {
+    next = press(now, written.trim());
+  } else {
+    // After an answer this is a sum by itself: carrying on with -5+2 would answer another one.
+    next = { sum: before + written };
+  }
+  return written === plain ? next : press(next, '=');
+}
+
 /** Keys that type nothing, but that some browsers report as typed anyway. */
 const NOT_TYPED = ['Enter', 'Escape', 'Backspace', 'Tab', 'Delete'];
 
-type KeyPress = Pick<KeyboardEvent, 'type' | 'key' | 'code' | 'ctrlKey' | 'altKey' | 'metaKey'>;
+/** What the digits and the point on the number pad become with Num Lock off. */
+const PAD_WITHOUT_NUM_LOCK =
+  /^(Insert|End|Home|Page(Up|Down)|Arrow(Up|Down|Left|Right)|Clear|Delete)$/;
+
+type KeyPress = Pick<
+  KeyboardEvent,
+  'type' | 'key' | 'code' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'
+>;
 
 /**
  * What to give `press` for something that happened on the keyboard, or nothing if it is not for
@@ -61,7 +113,7 @@ type KeyPress = Pick<KeyboardEvent, 'type' | 'key' | 'code' | 'ctrlKey' | 'altKe
  * `keypress`, and keys that type nothing, such as Backspace, from `keydown`.
  */
 export function keyFor(event: KeyPress): string | undefined {
-  const { type, key, code, ctrlKey, altKey, metaKey } = event;
+  const { type, key, code, ctrlKey, altKey, metaKey, shiftKey } = event;
   // Browser shortcuts, such as Ctrl and + to zoom, stay the browser's.
   if (ctrlKey || metaKey) return undefined;
 
@@ -82,7 +134,13 @@ export function keyFor(event: KeyPress): string | undefined {
   // An accent key, such as ^ on many keyboards. The browser does not say which one it is.
   if (key === 'Dead') return '?';
   if (altKey) return undefined;
+  // With Num Lock off, the number pad moves around the page instead of typing. In a calculator the
+  // person means the digits, and without them 1+25 would become 1+.
+  const pad = /^Numpad(\d|Decimal)$/.exec(code)?.[1];
+  if (pad && PAD_WITHOUT_NUM_LOCK.test(key)) return pad === 'Decimal' ? '.' : pad;
   if (key === 'Enter') return '=';
-  if (key === 'Escape') return 'C';
-  return key === 'Backspace' ? key : undefined;
+  // Clear is on the number pad of a Mac.
+  if (key === 'Escape' || key === 'Clear') return 'C';
+  // There is no cursor to delete behind, so both do the same. With Shift, Delete means cut.
+  return key === 'Backspace' || (key === 'Delete' && !shiftKey) ? 'Backspace' : undefined;
 }
