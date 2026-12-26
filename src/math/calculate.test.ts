@@ -34,6 +34,7 @@ describe('subtracting, multiplying and dividing are exact', () => {
     ['1.1×1.1', '1.21'],
     ['1.50×2', '3'],
     ['6÷2', '3'],
+    ['5÷1', '5'],
     ['1÷8', '0.125'],
     ['4.35×100', '435'], // ordinary computer math says 434.99999999999994
     ['0÷5', '0'],
@@ -66,6 +67,7 @@ describe('a minus where a number should start makes that number negative', () =>
     ['5+-2', '3'],
     ['-6÷-2', '3'],
     ['6÷-4', '−1.5'],
+    ['1÷-0.5', '−2'], // the two numbers have different bottoms: 1/1 and -5/10
     ['-2×3+1', '−5'],
     ['5 - -2', '7'],
     ['-0', '0'], // there is no such thing as minus zero
@@ -81,6 +83,7 @@ describe('every usual way of writing a sum is read', () => {
     ['7/2', '3.5'],
     ['007+1', '8'],
     ['.1+.2', '0.3'],
+    ['.25+.5', '0.75'], // more than one digit after a point that comes first
     ['5.+1', '6'],
     [' 0.1 + 0.2 ', '0.3'],
     ['1', '1'],
@@ -95,7 +98,10 @@ describe('an answer that cannot be shown exactly is rounded to 15 digits and mar
     ['2÷3', '≈0.666666666666667'],
     ['-2÷3', '≈−0.666666666666667'],
     ['200÷3', '≈66.6666666666667'],
+    ['350÷3', '≈116.666666666667'], // just above a power of ten, and the last digit rounds up
+    ['100000000000000÷3', '≈33333333333333.3'], // only one of the 15 digits is after the point
     ['1÷700', '≈0.00142857142857143'],
+    ['1÷105', '≈0.00952380952380952'], // just below a power of ten, and still 15 digits
     ['1000000-1÷3', '≈999999.666666667'],
     // The rounding carries all the way up. The zeros at the end say nothing, so they go.
     ['1-1÷3000000000000000000', '≈1'],
@@ -181,6 +187,7 @@ describe('refuses what is unclear, and says why in plain words', () => {
     ['2^3', '"^"'],
     ['5²', '"²"'], // ² has its own key on French keyboards
     ['50%', '"%"'],
+    ['≈0.333333333333333×3', 'rounded answer'], // using it as if it were exact would not give 1
     ['(1+2)×3', '"("'],
     ['٣+1', '"٣"'],
     ['2😀3', '"😀"'],

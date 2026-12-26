@@ -161,3 +161,6 @@ vite.config.ts.timestamp-*
 # Playwright test output
 test-results/
 playwright-report/
+
+# Copies of the code with planted mistakes, left behind if StrykerJS is stopped halfway
+.stryker-tmp/

@@ -44,4 +44,11 @@ not count. A Markdown-only change needs no review.
 - Each finding gets a test that fails first, or a written reason why nothing needs to change.
 - A round of fixes is reviewed one level lower, never below medium. After two rounds that still
   turn up problems, stop and tell the owner.
-- Once the math is finished, its code is broken on purpose to prove that the tests notice.
+- Once the math is finished, its code is broken on purpose to prove that the tests notice. Do it
+  again after changing how the math works. StrykerJS plants the mistakes. It is not one of the
+  project's packages, because it brings about 150 more for a check that is rarely needed:
+  `npm install --no-save @stryker-mutator/core@10.2.0 @stryker-mutator/vitest-runner@10.2.0`, then
+  `npx stryker run --testRunner vitest --mutate 'src/math/*.ts,!src/math/*.test.ts' --reporters clear-text`,
+  and `npm ci` to remove it. Each mistake that survives needs a test, or a reason why it changes
+  nothing a person could see. The pull request that closed issue 5 gives the reasons for the 11 that
+  survived then.
