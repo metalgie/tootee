@@ -14,6 +14,8 @@ before what, in plain words, and comment the code generously. The owner decides,
 - `npm run dev`: run it
 - `npm run format`: fix formatting. `npm run format:check`: only check it
 - `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`: exactly as CI runs them
+- `npm run test:browser`: builds the page, then tests it in a real browser, offline too. The first
+  time, get the browser with `npx playwright install chromium`
 
 ## Non-negotiable
 

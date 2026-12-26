@@ -5,22 +5,41 @@ appended to.
 
 ## The pieces
 
-- **`index.html`** is the empty page the browser opens.
-- **`src/main.ts`** puts the app on that page. It does nothing else.
-- **`src/App.svelte`** is what people see. For now it shows only the name.
+- **`index.html`** is the empty page the browser opens. **`src/main.ts`** puts the app on it, and
+  does nothing else.
+- **`src/App.svelte`** is what people see. It passes each click and key press on, and shows the
+  result. It works nothing out itself.
+- **`src/calculator.ts`** decides what each key does. Buttons and the keyboard share it.
+- **`src/math/`** works out answers. `calculate.ts` is its only door: text in, the exact answer or a
+  plain-words problem out. `fraction.ts` holds the exact numbers. Nothing here knows about the page.
+- **`src/saved-sum.ts`** is the only code that touches the browser's storage.
 - **`src/app-info.ts`** holds facts more than one place needs, such as the name.
+- **`public/`** holds files copied as they are: for now, placeholder icons.
+- **`tests/`** holds the browser tests. Tests of one file sit next to that file in `src/`.
 
 ## How it moves
+
+A key press goes `App.svelte` → `calculator.ts` → `math/calculate.ts`, and the answer comes back the
+same way. After a finished sum, `App.svelte` asks `saved-sum.ts` to remember it.
 
 Vite turns `src/` into plain files in `dist/`. The browser loads those, and everything after that
 happens on the person's device. There is no server of ours.
 
+## How it works offline
+
+`vite-plugin-pwa`, set up in `vite.config.ts`, adds a service worker: a small script the browser
+keeps. On the first visit it stores a copy of every file, and later visits open that copy. A new
+version is fetched in the background and takes over once every tootee window has been closed.
+
 ## Where data lives
 
-Nothing is stored yet. The history will live in the browser, on the person's device.
+The last finished sum is in the browser's `localStorage`, on the person's device, under
+`tootee:last-sum`. Only the sum is stored; its answer is worked out again on opening. Missing,
+damaged or blocked storage means tootee opens empty.
 
 ## Where the rules are
 
 - No running typed input as code, and no raw HTML: `eslint.config.js`.
 - Checks on every change: `.github/workflows/ci.yml`.
-- Why these tools: `docs/adr/0001-the-stack.md`.
+- Why these tools: `docs/adr/0001-the-stack.md`. Why exact fractions:
+  `docs/adr/0002-exact-fractions.md`.
