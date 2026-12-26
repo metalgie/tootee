@@ -52,12 +52,12 @@ export const toNarrow = (text: string) =>
   text.replace(/[！-～]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0));
 
 /**
- * Gives the screen as it is after characters that arrive without key presses, such as from the
- * symbol panel of Windows. Each one counts as if its key was pressed, however many arrive at once.
+ * The keys to press for characters that arrive without key presses, such as from the symbol panel of
+ * Windows. Each one counts as if its key was pressed, however many arrive at once.
  */
-export const pressEach = (now: Calculator, text: string) =>
+export const keysIn = (text: string) =>
   // In small letters, because a C in the middle would start over and leave only what comes after it.
-  [...toNarrow(text).toLowerCase()].reduce((next, character) => press(next, character), now);
+  [...toNarrow(text).toLowerCase()];
 
 /** Keys that type nothing, but that some browsers report as typed anyway. */
 const NOT_TYPED = ['Enter', 'Escape', 'Backspace', 'Tab', 'Delete'];
