@@ -61,15 +61,18 @@
 
   function onpaste(event: ClipboardEvent) {
     event.preventDefault();
-    const text = event.clipboardData?.getData('text/plain');
-    if (text) show(paste(now, text, event.clipboardData?.getData('text/html')));
+    const get = (type: string) => event.clipboardData?.getData(type);
+    const text = get('text/plain');
+    if (text) show(paste(now, text, get('text/html'), get('text/rtf')));
     listen();
   }
 
   function onkey(event: KeyboardEvent) {
     // These keys are for the characters that are still being put together. Safari marks the last one
-    // only with this number. Keys for accents can have it too, and those do count.
-    if (event.isComposing || (event.keyCode === 229 && event.key !== 'Dead')) return;
+    // only with this number. Keys for accents can have it too, and those do count. For a typed character
+    // the number means something else: there, 229 is the letter å.
+    const isLastOne = event.type === 'keydown' && event.keyCode === 229 && event.key !== 'Dead';
+    if (event.isComposing || isLastOne) return;
     // Ctrl and A finds nothing to select in the field. Without it, the browser selects the whole page.
     // 65 is the A, also with Caps Lock on or with another alphabet.
     if ((event.ctrlKey || event.metaKey) && event.keyCode === 65) field.blur();

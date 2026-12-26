@@ -14,19 +14,36 @@ const LEFT_OUT = '…';
  */
 function looksChange(html: string): boolean {
   const copied = html
-    // Programs such as Word put a whole page around the text, and mark where the text starts.
-    .replace(/^.*<!--StartFragment-->/s, '')
+    // Programs such as Word put a whole page around the text, and mark where the text starts. Only the
+    // first mark counts: the text itself can hold more of them.
+    .replace(/^.*?<!--StartFragment-->/s, '')
     // The rules for the looks are not text.
     .replace(/<style\b.*?<\/style>/gis, '');
+  // Pictures count at the edge too: −5 with a picture of a minus arrives as 5. Many pages draw their
+  // icons with an empty <i></i>.
+  if (/<(img|svg|canvas|object|video|input)\b|<i\b[^<>]*>\s*<\/i>/i.test(copied)) return true;
   // One or more tags, such as <b>, with something to read on both sides.
   return /[^\s<>]\s*(<[^<>]*>\s*)+[^\s<]/.test(copied);
 }
 
 /**
- * Gives the screen as it is after pasting `text`. `html` is the same text with its looks, if there is
- * any. Whatever tootee cannot read goes into the sum too, so that the math refuses it.
+ * The same for RTF, which is older than HTML, and the only thing some programs offer. There, \super
+ * comes before raised text, and { } go around a part of the text.
+ *
+ * So the text is in one piece if it stands somewhere between two of those by itself. RTF writes signs
+ * such as × in a code of its own. Text with those is refused as well, because reading the codes would
+ * be a lot of work for a few old programs.
  */
-export function paste(now: Calculator, text: string, html = ''): Calculator {
+function looksChangeInRtf(rtf: string, text: string): boolean {
+  const pieces = rtf.split(/\\[a-z]+-?\d* ?|[{}\r\n]/i);
+  return /\\(pict|object)\b/.test(rtf) || !pieces.some((piece) => piece.trim() === text);
+}
+
+/**
+ * Gives the screen as it is after pasting `text`. `html` and `rtf` are the same text with its looks,
+ * if there are any. Whatever tootee cannot read goes into the sum too, so that the math refuses it.
+ */
+export function paste(now: Calculator, text: string, html = '', rtf = ''): Calculator {
   // After an answer this is a sum by itself: carrying on with -5+2 would answer another one.
   const before = now.answer === undefined ? now.sum : '';
   const refuse = (problem: string) => ({ sum: before + LEFT_OUT, problem });
@@ -36,7 +53,8 @@ export function paste(now: Calculator, text: string, html = ''): Calculator {
   if (/[\t\n\v\f\r\u2028\u2029]/.test(line)) {
     return refuse('That text has several lines or cells. Press C and paste one sum.');
   }
-  if (looksChange(html)) {
+  // Most programs offer both. HTML says it more clearly.
+  if (html ? looksChange(html) : rtf && looksChangeInRtf(rtf, line)) {
     return refuse('Part of that text looks different from the rest. Press C and type the sum.');
   }
 

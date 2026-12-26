@@ -175,6 +175,17 @@ test.describe('on a touch screen', () => {
     await expect(page.locator('input:focus')).toHaveCount(0);
   });
 
+  test('the letter å is not lost, although its number is that of a composed character', async ({
+    page,
+  }) => {
+    // Lost, 1å2 would become 12.
+    await page.keyboard.type('1');
+    await page.locator('body').dispatchEvent('keypress', { key: 'å', keyCode: 229 });
+    await page.keyboard.type('2=');
+    await expect(sum(page)).toHaveText('1å2');
+    await expect(answer(page)).toBeEmpty();
+  });
+
   test('each tap counts once', async ({ page }) => {
     for (const key of '7×8=') await button(page, key).tap();
     await expect(sum(page)).toHaveText('7×8');
@@ -462,6 +473,10 @@ test.describe('copying and pasting', () => {
     ['a raised minus', '<p>10<span style="position: relative; top: -0.5em">-3</span></p>'],
     ['a price with small cents', '<p>12<small>99</small></p>'],
     ['a picture', '<p>2<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="9">3</p>'],
+    [
+      'a picture in front',
+      '<p><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="9">5+2</p>',
+    ],
     ['something crossed out', '<p><del>20</del>15</p>'],
     ['two cells', '<table><tr><td>5</td><td>-3</td></tr></table>'],
     ['two lines', '<p>1+2</p><p>-3+4</p>'],
@@ -474,6 +489,19 @@ test.describe('copying and pasting', () => {
       await expect(answer(page)).toBeEmpty();
     });
   }
+
+  // A browser under test cannot copy from another program, so this hands the page what it would get.
+  test('raised digits from a program without HTML are refused', async ({ page }) => {
+    await page.evaluate(() => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', '103+1');
+      clipboardData.setData('text/rtf', '{\\rtf1 10\\super 3\\nosupersub +1}');
+      document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+    });
+    await expect(page.getByRole('alert')).toContainText('looks different');
+    await page.keyboard.press('Enter');
+    await expect(answer(page)).toBeEmpty();
+  });
 
   test('a number from a page or a table is read', async ({ page }) => {
     for (const html of [

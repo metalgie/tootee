@@ -27,10 +27,11 @@ Pasting:
 
 - **Pasted text is read.** Ignoring it would be safest, but then people would type long numbers by
   hand, and make mistakes there.
-- **It is refused if something can have got lost:** when the looks change inside it, which the
-  clipboard tells, or when it has several lines or cells. That also refuses harmless text, such as a
-  sum with one bold number. Typing it costs a moment, and a wrong answer costs more. What was refused
-  leaves a … in the sum, which the math cannot read, so nothing can be answered by accident.
+- **It is refused if something can have got lost:** when the looks change inside it or a picture comes
+  with it, which the clipboard tells as HTML or RTF, or when it has several lines or cells. That also
+  refuses harmless text, such as a sum with one bold number. Typing it costs a moment, and a wrong
+  answer costs more. What was refused leaves a … in the sum, which the math cannot read, so nothing
+  can be answered by accident.
 - **It never makes one number out of two.** 12 and a pasted 10+2 stay apart, and the math says that a
   sign is missing.
 - **It is never worked out by itself,** also when it ends in =. The person sees first what was read.
@@ -41,8 +42,9 @@ out the ≈, and the rounded number could be pasted as if it were exact.
 
 ## Consequences
 
-- **What the clipboard does not tell, tootee cannot know.** A PDF, or pasting as plain text, hands over
-  10³ as 103 and nothing else. The person can see that in the sum before pressing =.
+- **What the clipboard does not tell, tootee cannot know.** A PDF in a browser, or pasting as plain
+  text, hands over 10³ as 103 and nothing else. Browsers also leave out a minus that a page draws right
+  before a number instead of writing it. The person can see that in the sum before pressing =.
 - A point is always the decimal point. A comma is refused, because it means a decimal point in some
   countries and thousands in others.
 - Right after Tab has reached a button, the symbol panel has nowhere to put its characters. Key

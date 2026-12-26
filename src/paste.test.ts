@@ -95,6 +95,16 @@ describe('text whose looks change halfway', () => {
     ['a price with small cents', '1299', '<b>12</b><small>99</small>'],
     ['a picture of a sign', '2+3', '2+<img src="minus.png">3'],
     ['crossed out', '1+5+6', '1+<del>5+</del>6'],
+    // At the edge there is no text on the other side that gives it away.
+    ['a picture of a minus in front', '5+2', '<p><img src="minus.png">5+2</p>'],
+    ['a drawing behind', '5+2', '<p>5+2<svg><path d="M0 4h9" /></svg></p>'],
+    ['an icon in front', '5+2', '<p><i class="icon-minus"> </i>5+2</p>'],
+    // Text that once came from Word can have such a mark in the middle.
+    [
+      'raised, behind a second mark',
+      '10-3',
+      '<!--StartFragment-->10<!--StartFragment--><sup>-3</sup>',
+    ],
   ])('is refused: %s', (_, text, html) => {
     const pasted = paste(pressAll('5×'), text, html);
     expect(pasted).toEqual({ sum: '5×…', problem: expect.stringContaining('looks different') });
@@ -126,5 +136,32 @@ describe('text whose looks change halfway', () => {
     ],
   ])('text in one piece is read: %s', (_, html) => {
     expect(paste(START, '1234.56\r\n', html)).toEqual({ sum: '1234.56' });
+  });
+});
+
+// Some programs, such as WordPad, describe the looks only in RTF, which is older than HTML.
+describe('text with its looks in RTF', () => {
+  const rtf = (text: string) =>
+    '{\\rtf1\\ansi\\deflang1033{\\fonttbl{\\f0\\fnil Calibri;}}\r\n{\\*\\generator Riched20 10.0;}' +
+    `\\viewkind4\\uc1 \r\n\\pard\\f0\\fs22 ${text}\\par\r\n}\r\n`;
+
+  test.each([
+    ['raised', '103+1', '10\\super 3\\nosupersub +1'],
+    // The language of the text, 1033, must not pass for it.
+    ['raised, and nothing else', '103', '10\\super 3\\nosupersub'],
+    ['crossed out', '1+5+6', '1+{\\strike 5+}6'],
+    ['a picture in front', '5+2', '{\\pict\\wmetafile8 0100}5+2'],
+  ])('is refused: %s', (_, text, looks) => {
+    const pasted = paste(pressAll('5×'), text, '', rtf(looks));
+    expect(pasted).toEqual({ sum: '5×…', problem: expect.stringContaining('looks different') });
+  });
+
+  test('in one piece is read', () => {
+    expect(paste(START, '103 + 1\r\n', '', rtf(' 103 + 1 '))).toEqual({ sum: '103 + 1' });
+    expect(paste(START, '-5+2 =', '', rtf('\\b -5+2 =\\b0'))).toEqual({ sum: '-5+2' });
+  });
+
+  test('does not count when there is HTML, which says the same more clearly', () => {
+    expect(paste(START, '5×2', '<b>5×2</b>', rtf("5\\'d72"))).toEqual({ sum: '5×2' });
   });
 });
