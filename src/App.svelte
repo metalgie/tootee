@@ -18,7 +18,11 @@
     const pressesButton = event.key === 'Enter' || event.key === ' ';
     if (pressesButton && event.target instanceof HTMLButtonElement) return;
     const key = keyFor(event);
-    if (key !== undefined) use(key);
+    if (key === undefined) return;
+    // Tells the browser that a typed character is taken. Firefox opens a search bar on /, and the
+    // rest of the sum would end up in there.
+    if (event.type === 'keypress') event.preventDefault();
+    use(key);
   }
 </script>
 

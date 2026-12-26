@@ -3,8 +3,10 @@
 // Whole numbers of any size are exact in JavaScript when they are a `bigint` (written 10n, not 10).
 // Why this way: docs/adr/0002-exact-fractions.md.
 
-/** The number `top / bottom`. `bottom` is always more than zero. */
+/** The number `top / bottom`. `bottom` is always more than zero, so a minus is always in `top`. */
 export type Fraction = { readonly top: bigint; readonly bottom: bigint };
+
+export const ZERO: Fraction = { top: 0n, bottom: 1n };
 
 /** Reads plain digits with at most one point, such as "12", "0.1" or ".5". Refuses the rest. */
 export function parseNumber(text: string): Fraction | undefined {
@@ -19,20 +21,20 @@ export function add(a: Fraction, b: Fraction): Fraction {
   return { top: a.top * b.bottom + b.top * a.bottom, bottom: a.bottom * b.bottom };
 }
 
-/**
- * Writes the number out in digits, by long division as on paper.
- *
- * Only for numbers that are not negative and whose decimals end. Adding typed numbers can make no
- * others. Subtraction and division can (1/3 never ends), so issue 4 must extend this first.
- */
-export function toDecimalText({ top, bottom }: Fraction): string {
-  let decimals = '';
-  let rest = top % bottom;
-  while (rest > 0n) {
-    rest *= 10n;
-    decimals += rest / bottom;
-    rest %= bottom;
-  }
-  const whole = String(top / bottom);
-  return decimals ? `${whole}.${decimals}` : whole;
+/** Turns 5 into -5 and back. Subtracting is adding the negative: 7 - 5 is 7 + -5. */
+export function negate({ top, bottom }: Fraction): Fraction {
+  return { top: -top, bottom };
+}
+
+/** Top times top, and bottom times bottom. */
+export function multiply(a: Fraction, b: Fraction): Fraction {
+  return { top: a.top * b.top, bottom: a.bottom * b.bottom };
+}
+
+/** Multiplies by `b` upside down. Nothing comes back if `b` is zero: that has no answer. */
+export function divide(a: Fraction, b: Fraction): Fraction | undefined {
+  if (b.top === 0n) return undefined;
+  const upsideDown = { top: b.bottom, bottom: b.top };
+  // The bottom must stay more than zero, so a minus moves up: 1/-2 is the same as -1/2.
+  return multiply(a, b.top > 0n ? upsideDown : { top: -b.bottom, bottom: -b.top });
 }

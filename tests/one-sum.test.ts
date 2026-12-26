@@ -25,6 +25,38 @@ test('typing 0.1 + 0.2 and Enter shows exactly 0.3', async ({ page }) => {
   await expect(answer(page)).toHaveText('0.3');
 });
 
+test('every sign has a button, and × goes before +', async ({ page }) => {
+  await click(page, '2+3×4=');
+  await expect(answer(page)).toHaveText('14');
+  await click(page, 'C1−6÷4=');
+  await expect(answer(page)).toHaveText('−0.5');
+});
+
+test('the signs on the keyboard work, and an answer that never ends says so', async ({ page }) => {
+  await page.keyboard.type('5*-2/3-1');
+  await page.keyboard.press('Enter');
+  await expect(sum(page)).toHaveText('5*-2/3-1');
+  await expect(answer(page)).toHaveText('≈−4.33333333333333');
+});
+
+test('typing / is for dividing, so the browser may not use it too', async ({ page }) => {
+  // Firefox opens a search bar on /, and the rest of the sum would end up in there. The test browser
+  // has no such bar, so this checks that the page tells the browser that the key is taken.
+  await page.evaluate(() => {
+    window.addEventListener('keypress', (event) => {
+      document.body.dataset.taken = `${event.key} ${event.defaultPrevented}`;
+    });
+  });
+  await page.keyboard.type('6/');
+  await expect(page.locator('body')).toHaveAttribute('data-taken', '/ true');
+});
+
+test('dividing by zero gets a message, not an answer', async ({ page }) => {
+  await click(page, '5÷0=');
+  await expect(page.getByRole('alert')).toContainText('by zero');
+  await expect(answer(page)).toBeEmpty();
+});
+
 test('Enter after clicking works out the sum, and does not press the clicked button again', async ({
   page,
 }) => {
@@ -62,12 +94,12 @@ test('a character typed by its number, as Windows allows, is not lost', async ({
   await page.keyboard.type('2+1');
   await page.keyboard.press('Enter');
   await expect(sum(page)).toHaveText('6÷2+1');
-  await expect(answer(page)).toBeEmpty();
+  await expect(answer(page)).toHaveText('4');
 });
 
 test('an unfinished sum gets a message, not an answer', async ({ page }) => {
   await click(page, '1+=');
-  await expect(page.getByRole('alert')).toContainText('two numbers');
+  await expect(page.getByRole('alert')).toContainText('not finished');
   await expect(answer(page)).toBeEmpty();
 });
 
@@ -77,7 +109,7 @@ test('typing something it cannot read gets a message, never the answer to anothe
   await page.keyboard.type('1,5+2,5');
   await page.keyboard.press('Enter');
   await expect(sum(page)).toHaveText('1,5+2,5');
-  await expect(page.getByRole('alert')).toContainText('two numbers');
+  await expect(page.getByRole('alert')).toContainText('cannot read');
   await expect(answer(page)).toBeEmpty();
 });
 

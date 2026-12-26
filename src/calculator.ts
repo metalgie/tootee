@@ -1,8 +1,8 @@
 // What each key does. Buttons and the keyboard both end up in `press`, so they cannot disagree.
-import { calculate } from './math/calculate';
+import { calculate, isSign } from './math/calculate';
 
 /** The buttons, in the order they are shown. C clears. */
-export const KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '+', 'C', '='];
+export const KEYS = [...'789÷456×123−0.+C='];
 
 /** What is on the screen: the sum so far, and after = either its answer or what is wrong. */
 export type Calculator = { sum: string; answer?: string; problem?: string };
@@ -14,10 +14,19 @@ export function press(now: Calculator, key: string): Calculator {
   if (key === 'C') return START;
   if (key === '=') return { sum: now.sum, ...calculate(now.sum) };
   // After an answer this goes back into the same sum, so a mistake seen late can still be fixed.
-  if (key === 'Backspace') return { sum: now.sum.slice(0, -1) };
-  // After an answer a new sum starts. After a problem the person carries on with the same one.
-  return { sum: (now.answer === undefined ? now.sum : '') + key };
+  // Cut into whole characters first, because JavaScript counts some, such as 😀, as two.
+  if (key === 'Backspace') return { sum: [...now.sum].slice(0, -1).join('') };
+  // After a problem the person carries on with the same sum.
+  if (now.answer === undefined) return { sum: now.sum + key };
+  // After an answer, a space says nothing yet: a sign or a number may follow.
+  if (key.trim() === '') return now;
+  // A sign carries on from the answer: 1+1= and then −3 is 2−3. Anything else starts a new sum. A
+  // rounded answer keeps its ≈, which the math refuses: carrying on with it could give a wrong one.
+  return { sum: (isSign(key) ? now.answer : '') + key };
 }
+
+/** Keys that type nothing, but that some browsers report as typed anyway. */
+const NOT_TYPED = ['Enter', 'Escape', 'Backspace', 'Tab', 'Delete'];
 
 type KeyPress = Pick<KeyboardEvent, 'type' | 'key' | 'code' | 'ctrlKey' | 'altKey' | 'metaKey'>;
 
@@ -45,7 +54,7 @@ export function keyFor(event: KeyPress): string | undefined {
     if (key === '' || key === 'Unidentified') return '?';
     // Every other character goes into the sum, even one tootee cannot read. Leaving it out would
     // join the digits around it: 1,5+2,5 would become 15+25. This way the math refuses it instead.
-    return key.length === 1 ? key : undefined;
+    return NOT_TYPED.includes(key) ? undefined : key;
   }
 
   // An accent key, such as ^ on many keyboards. The browser does not say which one it is.
