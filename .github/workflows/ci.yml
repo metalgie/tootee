@@ -46,8 +46,10 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          # Stored first, so that a git error stops this step instead of checking nothing.
+          commits=$(git rev-list --no-merges "$BASE..$HEAD")
           missing=0
-          for commit in $(git rev-list --no-merges "$BASE..$HEAD"); do
+          for commit in $commits; do
             if ! git log -1 --format=%B "$commit" | grep -q '^Signed-off-by: '; then
               echo "Not signed off: $commit (use: git commit -s)"
               missing=1
