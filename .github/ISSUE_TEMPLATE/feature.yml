@@ -1,0 +1,20 @@
+# The form for suggesting something new.
+name: An idea
+description: Something tootee should do
+labels: [feature]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve?
+    validations: { required: true }
+  - type: textarea
+    id: who
+    attributes:
+      label: Who has this problem?
+    validations: { required: true }
+  - type: textarea
+    id: done
+    attributes:
+      label: What would "done" look like?
+    validations: { required: true }
