@@ -20,14 +20,21 @@ const SIGNS = new Map([
   ['÷', '÷'],
 ]);
 
+const UNFINISHED = 'The sum is not finished: it needs a number at the end.';
+
 export const isSign = (text: string) => SIGNS.has(text);
 
-/** Works out a whole sum: × and ÷ before + and -, and otherwise from left to right. */
+/**
+ * Works out a whole sum: × and ÷ before + and -, and otherwise from left to right.
+ *
+ * A sum can have several lines. Each new line starts with a sign and carries on from the exact
+ * answer of everything before it: 1+2 and ×3 on the next line is 9.
+ */
 export function calculate(sum: string): Outcome {
   if (sum.length > MAX_SUM_LENGTH) return { problem: 'That sum is too long.' };
 
   // Cut the text into numbers and single characters. Spaces only separate: a number stops at one.
-  const pieces = sum.match(/[\d.]+|[^\d.\s]/gu) ?? [];
+  const pieces = sum.match(/[\d.]+|\n|[^\d.\s]/gu) ?? [];
   if (pieces.length === 0) return { problem: 'Enter a sum first, such as 2+3.' };
 
   // As on paper, a sum is a row of products to add up: 1+2×3 is 1 and 2×3. `total` holds the
@@ -40,6 +47,15 @@ export function calculate(sum: string): Outcome {
 
   // Anything unclear is refused: a guess could be a wrong answer.
   for (const piece of pieces) {
+    if (piece === '\n') {
+      // The line before must be a whole sum by itself.
+      if (sign !== undefined) return { problem: UNFINISHED };
+      // Its answer becomes the product being worked on, so that a × or ÷ now changes all of it.
+      product = add(total, product);
+      total = ZERO;
+      continue;
+    }
+
     const newSign = SIGNS.get(piece);
     if (newSign !== undefined) {
       if (sign === undefined) {
@@ -83,8 +99,6 @@ export function calculate(sum: string): Outcome {
     isNegative = false;
   }
 
-  if (sign !== undefined) {
-    return { problem: 'The sum is not finished: it needs a number at the end.' };
-  }
+  if (sign !== undefined) return { problem: UNFINISHED };
   return { answer: showNumber(add(total, product)) };
 }

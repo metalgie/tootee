@@ -147,6 +147,49 @@ test(`${RUNS} random sums are answered truthfully`, async () => {
   );
 });
 
+test(`${RUNS} random sums are carried on truthfully`, async () => {
+  const signs = fc.constantFrom('+', '-', '×', '÷');
+  await fc.assert(
+    fc.property(sums, signs, sums, (terms, sign, more) => {
+      const before = truth(terms);
+      const [first, ...others] = more;
+      if (!first) return;
+      const next = truth([first]);
+      // `truth` never looks at the minus of a first term, so 0 goes before the other terms.
+      const zero: Term = {
+        minus: false,
+        factors: [{ divide: false, sign: '', part: { text: '0', units: 0n, scale: 1n } }],
+      };
+      const rest = truth([zero, ...others]);
+
+      // The answer so far, together with the first term of the new line.
+      let top = before.top * next.top;
+      let bottom = before.bottom * next.bottom;
+      if (sign === '÷') {
+        top = before.top * next.bottom;
+        bottom = before.bottom * next.top;
+      } else if (sign !== '×') {
+        const added = next.top * before.bottom;
+        top = before.top * next.bottom + (sign === '+' ? added : -added);
+      }
+      // Dividing by 1÷2×3 is not the same as ÷1÷2×3, so only one number may follow a ÷.
+      fc.pre(sign !== '÷' || first.factors.length === 1);
+
+      const outcome = calculate(`${write(terms, '')}\n${sign}${write(more, '')}`);
+      top = top * rest.bottom + rest.top * bottom;
+      bottom *= rest.bottom;
+      if (bottom === 0n || next.bottom === 0n) {
+        expect(outcome).toEqual({ problem: expect.stringContaining('by zero') });
+        return;
+      }
+      expect(outcome).toHaveProperty('answer');
+      if (bottom < 0n) [top, bottom] = [-top, -bottom];
+      if ('answer' in outcome) checkShown(outcome.answer, top, bottom);
+    }),
+    { numRuns: RUNS },
+  );
+});
+
 test(`${RUNS} random amounts of cents agree with whole-number math`, async () => {
   const inCents = (cents: number) => (cents / 100).toFixed(2);
   const cents = fc.nat({ max: 1_000_000 });
@@ -163,15 +206,17 @@ test(`${RUNS} random amounts of cents agree with whole-number math`, async () =>
 
 test(`${RUNS} random texts are never answered unless they are really a sum`, async () => {
   // Written the other way around from calculate.ts: one pattern for the whole text.
-  const number = String.raw`\s*(?:[-−]\s*)?(?:\d+\.?\d*|\.\d+)\s*`;
-  const wholeSum = new RegExp(`^${number}(?:[-−+*×/÷]${number})*$`);
-  const text = fc.string({ unit: fc.constantFrom(...'0123..+-−*×/÷ ,e(x'), maxLength: 12 });
+  const number = String.raw` *(?:[-−] *)?(?:\d+\.?\d*|\.\d+) *`;
+  const more = `(?:[-−+*×/÷]${number})*`;
+  // A line after the first carries on, so it starts with a sign. It may also be empty.
+  const wholeSum = new RegExp(`^${number}${more}(?:\n *${more})*$`);
+  const text = fc.string({ unit: fc.constantFrom(...'0123..+-−*×/÷ ,e(x=\n'), maxLength: 12 });
   await fc.assert(
     fc.property(text, (sum) => {
       const outcome = calculate(sum);
       // A division by zero is reported at once, whatever comes after it.
       if ('problem' in outcome && outcome.problem.includes('by zero')) {
-        expect(sum).toMatch(/[/÷]\s*[-−]?\s*[0.]+(?![\d.])/);
+        expect(sum).toMatch(/[/÷] *[-−]? *[0.]+(?![\d.])/);
       } else {
         expect('answer' in outcome).toBe(wholeSum.test(sum));
       }

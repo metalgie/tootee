@@ -8,10 +8,14 @@ appended to.
 - **`index.html`** is the empty page the browser opens. **`src/main.ts`** puts the app on it, and
   does nothing else.
 - **`src/App.svelte`** is what people see. It passes each click and key press on, and shows the
-  result. It works nothing out itself.
+  result. It works nothing out itself. How the buttons look and what a screen reader calls them is
+  here, and what they do is in `calculator.ts`. The buttons never move, so a second click cannot hit
+  the wrong one.
 - **`src/calculator.ts`** decides what each key does. Buttons and the keyboard share it. A typed
   character it does not know still goes into the sum, so that the math refuses it: dropping it would
-  quietly make a different sum. A sign pressed after an answer carries on from that answer.
+  quietly make a different sum. A sign pressed after an answer carries on from that answer. After a
+  rounded one, the whole sum stays and goes on with a new line, so nothing rounded is ever used:
+  `docs/adr/0004-carrying-on.md`.
 - **`src/math/`** works out answers. `calculate.ts` is its only door: text in, the answer or a
   plain-words problem out. It reads the sum and works it out in the right order. `fraction.ts` holds
   the exact numbers. `show.ts` writes the finished answer in digits, and is the only place that may
@@ -39,7 +43,8 @@ version is fetched in the background and takes over once every tootee window has
 ## Where data lives
 
 The last finished sum is in the browser's `localStorage`, on the person's device, under
-`tootee:last-sum`. Only the sum is stored; its answer is worked out again on opening. Missing,
+`tootee:last-sum`. Only the sum is stored, with its lines if it was carried on from a
+rounded answer; its answer is worked out again on opening. Missing,
 damaged or blocked storage means tootee opens empty.
 
 ## Where the rules are
@@ -47,4 +52,5 @@ damaged or blocked storage means tootee opens empty.
 - No running typed input as code, and no raw HTML: `eslint.config.js`.
 - Checks on every change: `.github/workflows/ci.yml`.
 - Why these tools: `docs/adr/0001-the-stack.md`. Why exact fractions:
-  `docs/adr/0002-exact-fractions.md`. How answers are shown: `docs/adr/0003-showing-answers.md`.
+  `docs/adr/0002-exact-fractions.md`. How answers are shown: `docs/adr/0003-showing-answers.md`. How a
+  sum goes on after an answer: `docs/adr/0004-carrying-on.md`.

@@ -153,6 +153,33 @@ describe('very large and very small answers are written with a power of ten', ()
   ]);
 });
 
+// A new line is a sum carried on: 1+2 = and then ×3 is kept as two lines.
+describe('each new line carries on from the exact answer of everything before it', () => {
+  eachIsRight([
+    ['1÷3\n×3', '1'],
+    ['1+2\n×3', '9'], // the × is for the whole answer, not only for the 2
+    ['1+1÷3\n×3', '4'],
+    ['2×3+1\n÷7', '1'],
+    ['1÷3\n+2×3', '≈6.33333333333333'], // and in the new line × still goes before +
+    ['1÷3\n−1÷3', '0'],
+    ['1÷3\n×-3', '−1'],
+    ['1÷3\n+1\n×3', '4'],
+    ['1÷3\n', '≈0.333333333333333'],
+  ]);
+
+  test.each([
+    ['1+\n2', 'not finished'],
+    ['1+\n+2', 'not finished'],
+    ['5×-\n3', 'not finished'],
+    ['\n+2', 'not finished'],
+    ['1\n2', 'sign is missing'],
+    ['1÷3\n×', 'not finished'],
+    ['1÷3\n÷0', 'by zero'],
+  ])('%j is refused', (sum, reason) => {
+    expect(calculate(sum)).toEqual({ problem: expect.stringContaining(reason) });
+  });
+});
+
 // Refusing is always better than guessing: a guess could be a wrong answer.
 describe('refuses what is unclear, and says why in plain words', () => {
   test.each([
@@ -205,11 +232,12 @@ describe('the longest sum allowed', () => {
   });
 
   // Each kind of sum that makes the fractions, or the digits after the point, as long as possible.
-  test.each(['1÷7+', '.1÷.7÷', '9×', '.1×', '1÷97-', '.3-', '1÷'])(
+  test.each(['1÷7+', '.1÷.7÷', '9×', '.1×', '1÷97-', '.3-', '1÷', '÷7\n', '+.7\n'])(
     'takes no time a person could notice, when made of %s',
     (piece) => {
       const count = Math.floor((MAX_SUM_LENGTH - 1) / piece.length);
-      const sum = piece.repeat(count) + '7';
+      // A piece that starts with a sign needs a number before it.
+      const sum = /^\d|^\./.test(piece) ? piece.repeat(count) + '7' : '7' + piece.repeat(count);
       expect(calculate(sum)).toHaveProperty('answer');
       // It takes less than a millisecond. The computer may be busy with something else for a moment,
       // so the fastest of a few tries counts.
