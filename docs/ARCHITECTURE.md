@@ -11,13 +11,16 @@ appended to.
   result. It works nothing out itself.
 - **`src/calculator.ts`** decides what each key does. Buttons and the keyboard share it. A typed
   character it does not know still goes into the sum, so that the math refuses it: dropping it would
-  quietly make a different sum.
-- **`src/math/`** works out answers. `calculate.ts` is its only door: text in, the exact answer or a
-  plain-words problem out. `fraction.ts` holds the exact numbers. Nothing here knows about the page.
+  quietly make a different sum. A sign pressed after an answer carries on from that answer.
+- **`src/math/`** works out answers. `calculate.ts` is its only door: text in, the answer or a
+  plain-words problem out. It reads the sum and works it out in the right order. `fraction.ts` holds
+  the exact numbers. `show.ts` writes the finished answer in digits, and is the only place that may
+  round. Nothing here knows about the page.
 - **`src/saved-sum.ts`** is the only code that touches the browser's storage.
 - **`src/app-info.ts`** holds facts more than one place needs, such as the name.
 - **`public/`** holds files copied as they are: for now, placeholder icons.
 - **`tests/`** holds the browser tests. Tests of one file sit next to that file in `src/`.
+  `src/math/random-sums.test.ts` checks thousands of random sums by a different method.
 
 ## How it moves
 
@@ -44,4 +47,4 @@ damaged or blocked storage means tootee opens empty.
 - No running typed input as code, and no raw HTML: `eslint.config.js`.
 - Checks on every change: `.github/workflows/ci.yml`.
 - Why these tools: `docs/adr/0001-the-stack.md`. Why exact fractions:
-  `docs/adr/0002-exact-fractions.md`.
+  `docs/adr/0002-exact-fractions.md`. How answers are shown: `docs/adr/0003-showing-answers.md`.

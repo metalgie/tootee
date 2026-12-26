@@ -1,9 +1,16 @@
 // The promise of the whole project: every answer is right.
+// These are sums worked out by hand. Thousands of random ones are in random-sums.test.ts.
 import { describe, expect, test } from 'vitest';
 import { calculate, MAX_SUM_LENGTH } from './calculate';
 
+/** Checks sums whose right answers are written next to them. */
+const eachIsRight = (sums: [sum: string, answer: string][]) =>
+  test.each(sums)('%s = %s', (sum, answer) => {
+    expect(calculate(sum)).toEqual({ answer });
+  });
+
 describe('adding is exact', () => {
-  test.each([
+  eachIsRight([
     ['0.1+0.2', '0.3'], // ordinary computer math says 0.30000000000000004
     ['1.005+0.005', '1.01'],
     ['0.7+0.1', '0.8'],
@@ -14,57 +21,191 @@ describe('adding is exact', () => {
     ['9007199254740992+1', '9007199254740993'], // ordinary computer math loses the 1
     ['99999999999999999999.99+0.01', '100000000000000000000'],
     ['0.00000000000000000001+1', '1.00000000000000000001'],
-  ])('%s = %s', (sum, answer) => {
-    expect(calculate(sum)).toEqual({ answer });
-  });
-
-  test('agrees with whole-number adding for hundreds of random amounts of cents', () => {
-    const inCents = (cents: number) => (cents / 100).toFixed(2);
-    for (let i = 0; i < 500; i++) {
-      const a = Math.floor(Math.random() * 1_000_000);
-      const b = Math.floor(Math.random() * 1_000_000);
-      const answer = inCents(a + b).replace(/\.?0+$/, '');
-      const sum = `${inCents(a)}+${inCents(b)}`;
-      expect(calculate(sum), sum).toEqual({ answer: answer || '0' });
-    }
-  });
+  ]);
 });
 
-test.each([
-  ['007+1', '8'],
-  ['.1+.2', '0.3'],
-  ['5.+1', '6'],
-  [' 0.1 + 0.2 ', '0.3'],
-])('reads the other ways of writing a sum: "%s"', (sum, answer) => {
-  expect(calculate(sum)).toEqual({ answer });
+describe('subtracting, multiplying and dividing are exact', () => {
+  eachIsRight([
+    ['0.3-0.1', '0.2'], // ordinary computer math says 0.19999999999999998
+    ['5-5', '0'],
+    ['2-5', '−3'],
+    ['0.1-0.35', '−0.25'],
+    ['0.1×3', '0.3'], // ordinary computer math says 0.30000000000000004
+    ['1.1×1.1', '1.21'],
+    ['1.50×2', '3'],
+    ['6÷2', '3'],
+    ['1÷8', '0.125'],
+    ['4.35×100', '435'], // ordinary computer math says 434.99999999999994
+    ['0÷5', '0'],
+  ]);
+});
+
+describe('any number of steps, × and ÷ before + and -, otherwise left to right', () => {
+  eachIsRight([
+    ['2+3×4', '14'],
+    ['2×3+4', '10'],
+    ['20-2×3', '14'],
+    ['10-2-3', '5'],
+    ['10-2+3', '11'],
+    ['12÷3÷2', '2'],
+    ['12÷3×2', '8'],
+    ['2×3+4×5-6÷2', '23'],
+    ['1+2+3+4+5+6+7+8+9+10', '55'],
+    ['1÷3×3', '1'], // rounding between the steps would give 0.999…
+    ['1÷3+1÷3+1÷3', '1'],
+    ['1÷7×7-1', '0'],
+  ]);
+});
+
+describe('a minus where a number should start makes that number negative', () => {
+  eachIsRight([
+    ['-5+2', '−3'],
+    ['-5', '−5'],
+    ['5×-2', '−10'],
+    ['5--2', '7'],
+    ['5+-2', '3'],
+    ['-6÷-2', '3'],
+    ['6÷-4', '−1.5'],
+    ['-2×3+1', '−5'],
+    ['5 - -2', '7'],
+    ['-0', '0'], // there is no such thing as minus zero
+    ['0×-5', '0'],
+  ]);
+});
+
+describe('every usual way of writing a sum is read', () => {
+  eachIsRight([
+    ['9−4', '5'],
+    ['5−−2', '7'],
+    ['2*3', '6'],
+    ['7/2', '3.5'],
+    ['007+1', '8'],
+    ['.1+.2', '0.3'],
+    ['5.+1', '6'],
+    [' 0.1 + 0.2 ', '0.3'],
+    ['1', '1'],
+    ['0.50', '0.5'],
+  ]);
+});
+
+// How answers are shown is decided in docs/adr/0003-showing-answers.md.
+describe('an answer that cannot be shown exactly is rounded to 15 digits and marked ≈', () => {
+  eachIsRight([
+    ['1÷3', '≈0.333333333333333'],
+    ['2÷3', '≈0.666666666666667'],
+    ['-2÷3', '≈−0.666666666666667'],
+    ['200÷3', '≈66.6666666666667'],
+    ['1÷700', '≈0.00142857142857143'],
+    ['1000000-1÷3', '≈999999.666666667'],
+    // The rounding carries all the way up. The zeros at the end say nothing, so they go.
+    ['1-1÷3000000000000000000', '≈1'],
+    ['100-1÷3000000000000000000', '≈100'],
+  ]);
+});
+
+describe('an answer that ends is exact up to 30 digits', () => {
+  const nines = '9'.repeat(30);
+  eachIsRight([
+    [nines + '+0', nines],
+    [nines + '+1', '1×10³⁰'], // 31 digits, and still exact when written this way
+    [nines + '+2', '≈1×10³⁰'],
+    ['0.' + nines, '0.' + nines],
+    ['0.' + nines + '9', '≈1'],
+    ['1.' + '0'.repeat(28) + '1', '1.' + '0'.repeat(28) + '1'],
+    ['1.' + '0'.repeat(29) + '1', '≈1'],
+    ['999999999999999×999999999999999', '999999999999998000000000000001'],
+  ]);
+});
+
+describe('half is rounded away from zero', () => {
+  // Each has 15 digits, then a 5, then too many zeros to be shown in full.
+  const zeros = '0'.repeat(20);
+  eachIsRight([
+    ['1234567890123425' + zeros, '≈1.23456789012343×10³⁵'],
+    ['1234567890123435' + zeros, '≈1.23456789012344×10³⁵'],
+    ['-1234567890123425' + zeros, '≈−1.23456789012343×10³⁵'],
+    ['1234567890123424' + zeros, '≈1.23456789012342×10³⁵'],
+    ['9999999999999995' + zeros, '≈1×10³⁶'],
+    ['0.' + zeros + '1234567890123425', '≈1.23456789012343×10⁻²¹'],
+  ]);
+});
+
+describe('very large and very small answers are written with a power of ten', () => {
+  const large = '1' + '0'.repeat(40);
+  const small = '0.' + '0'.repeat(39) + '1';
+  eachIsRight([
+    [large, '1×10⁴⁰'], // exact, so no ≈
+    ['-25×' + large, '−2.5×10⁴¹'],
+    [small, '1×10⁻⁴⁰'],
+    [large + '÷3', '≈3.33333333333333×10³⁹'],
+    // Written out, a rounded answer this large would end in zeros that are not really there.
+    ['1000000000000000÷3', '≈333333333333333'],
+    ['10000000000000000÷3', '≈3.33333333333333×10¹⁵'],
+    ['1000000000000000-1÷3', '≈1×10¹⁵'],
+    ['1÷300000', '≈0.00000333333333333333'],
+    ['1÷3000000', '≈3.33333333333333×10⁻⁷'],
+  ]);
 });
 
 // Refusing is always better than guessing: a guess could be a wrong answer.
-test.each([
-  '',
-  '+',
-  '1',
-  '1+',
-  '+1',
-  '1+2+3',
-  '1..2+3',
-  '.+1',
-  '1,5+2',
-  '1e5+1',
-  '1 2+3',
-  '1+2 3',
-  '0x1+1',
-  '1-1',
-])('refuses "%s" instead of guessing', (sum) => {
-  expect(calculate(sum)).toEqual({ problem: expect.any(String) });
+describe('refuses what is unclear, and says why in plain words', () => {
+  test.each([
+    ['', 'first'],
+    ['   ', 'first'],
+    ['5÷0', 'by zero'],
+    ['0÷0', 'by zero'],
+    ['1+5÷0.00×2', 'by zero'],
+    ['5÷-0', 'by zero'],
+    ['1+', 'not finished'],
+    ['2×', 'not finished'],
+    ['1+2-', 'not finished'],
+    ['5×-', 'not finished'],
+    ['-', 'not finished'],
+    ['+', '"+" needs a number before it'],
+    ['+1', '"+" needs a number before it'],
+    ['5+×2', '"×" needs a number before it'],
+    ['5-+2', '"+" needs a number before it'],
+    ['2**3', '"*" needs a number before it'],
+    ['5---2', 'minus signs'],
+    ['--5', 'minus signs'],
+    ['1..2+3', 'point'],
+    ['1.2.3+3', 'point'],
+    ['.+1', 'point'],
+    ['1 2+3', 'sign is missing'],
+    ['1+2 3', 'sign is missing'],
+    ['1 .5', 'sign is missing'],
+    ['1,5+2', '","'],
+    ['1e5+1', '"e"'],
+    ['0x1+1', '"x"'],
+    ['2x3', '"x"'],
+    ['2^3', '"^"'],
+    ['50%', '"%"'],
+    ['(1+2)×3', '"("'],
+    ['٣+1', '"٣"'],
+    ['2😀3', '"😀"'],
+    ['alert(1)+1', '"a"'], // typed text is never run as code
+  ])('"%s"', (sum, reason) => {
+    expect(calculate(sum)).toEqual({ problem: expect.stringContaining(reason) });
+  });
 });
 
-test('never runs typed text as code', () => {
-  expect(calculate('alert(1)+1')).toHaveProperty('problem');
-});
+describe('the longest sum allowed', () => {
+  test('is worked out, and one character more is refused', () => {
+    const longest = '1'.repeat(MAX_SUM_LENGTH - 2) + '+1';
+    expect(calculate(longest)).toEqual({ answer: '≈1.11111111111111×10⁹⁹⁷' });
+    expect(calculate('1' + longest)).toEqual({ problem: expect.stringContaining('too long') });
+  });
 
-test('refuses a sum too long to work out instantly, and takes the longest allowed', () => {
-  const longest = '1'.repeat(MAX_SUM_LENGTH - 2) + '+1';
-  expect(calculate(longest)).toEqual({ answer: '1'.repeat(MAX_SUM_LENGTH - 3) + '2' });
-  expect(calculate('1' + longest)).toEqual({ problem: expect.stringContaining('too long') });
+  // Each kind of sum that makes the fractions, or the digits after the point, as long as possible.
+  test.each(['1÷7+', '.1÷.7÷', '9×', '.1×', '1÷97-', '.3-', '1÷'])(
+    'takes no time a person could notice, when made of %s',
+    (piece) => {
+      const count = Math.floor((MAX_SUM_LENGTH - 1) / piece.length);
+      const sum = piece.repeat(count) + '7';
+      const start = performance.now();
+      expect(calculate(sum)).toHaveProperty('answer');
+      // It takes about a millisecond. The limit is loose so that a busy computer cannot fail it.
+      expect(performance.now() - start).toBeLessThan(50);
+    },
+  );
 });
