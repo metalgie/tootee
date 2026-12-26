@@ -1,9 +1,10 @@
 // What each key press does, tested without a page.
 import { expect, test } from 'vitest';
-import { keyFor, press, START, type Calculator, type Key } from './calculator';
+import { calculate } from './math/calculate';
+import { keyFor, press, START, type Calculator } from './calculator';
 
 const pressAll = (keys: string, from: Calculator = START) =>
-  [...keys].reduce((now, key) => press(now, key as Key), from);
+  [...keys].reduce((now, key) => press(now, key), from);
 
 test('0.1 + 0.2 = shows 0.3', () => {
   expect(pressAll('0.1+0.2=')).toEqual({ sum: '0.1+0.2', answer: '0.3' });
@@ -52,9 +53,42 @@ test('the point on the number pad is a point, even where it types a comma', () =
   expect(keyFor(key(',', { code: 'NumpadDecimal' }))).toBe('.');
 });
 
+/** Types a whole text the way the page does: each key goes through `keyFor`, then `press`. */
+const type = (text: string) =>
+  [...text].reduce((now, character) => {
+    const known = keyFor(key(character));
+    return known === undefined ? now : press(now, known);
+  }, START);
+
+// Dropping a key joins the digits around it: 1,5+2,5 would become 15+25 and be answered with 40.
+test.each(['1,5+2,5', '1,000+1', '1+5-3', '2*3+1', '2x3+1', '6/2+1', '2^3+1', '50%+1'])(
+  'typing %s is refused, never turned into another sum',
+  (typed) => {
+    expect(type(typed + '=')).toEqual({ sum: typed, problem: expect.any(String) });
+  },
+);
+
+test('an accent key, which hides what it types, is refused too', () => {
+  // On many keyboards ^ is such a key. Dropped, 2^3+1 would be answered as 23+1.
+  expect(calculate(`2${keyFor(key('Dead'))}3+1`)).toHaveProperty('problem');
+  expect(keyFor(key('Dead'))).toBeDefined();
+});
+
+test('spaces change nothing', () => {
+  expect(type('0.1 + 0.2 =')).toEqual({ sum: '0.1+0.2', answer: '0.3' });
+});
+
+test('Backspace takes away the last character, also after an answer or a problem', () => {
+  const back = (from: Calculator) => press(from, keyFor(key('Backspace')) ?? '');
+  expect(back(type('15'))).toEqual({ sum: '1' });
+  expect(back(type('0.1+0.3='))).toEqual({ sum: '0.1+0.' });
+  expect(back(type('1-='))).toEqual({ sum: '1' });
+  expect(back(START)).toEqual({ sum: '' });
+});
+
 test('other keys and browser shortcuts such as Ctrl and + are left alone', () => {
-  expect(keyFor(key('a'))).toBeUndefined();
-  expect(keyFor(key('Tab'))).toBeUndefined();
+  for (const other of ['Tab', 'Shift', 'F5', 'ArrowLeft'])
+    expect(keyFor(key(other))).toBeUndefined();
   expect(keyFor(key('+', { ctrlKey: true }))).toBeUndefined();
   expect(keyFor(key('c', { metaKey: true }))).toBeUndefined();
 });

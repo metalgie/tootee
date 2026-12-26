@@ -2,31 +2,39 @@
 import { calculate } from './math/calculate';
 
 /** The buttons, in the order they are shown. C clears. */
-export const KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '+', 'C', '='] as const;
-export type Key = (typeof KEYS)[number];
+export const KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '+', 'C', '='];
 
 /** What is on the screen: the sum so far, and after = either its answer or what is wrong. */
 export type Calculator = { sum: string; answer?: string; problem?: string };
 
 export const START: Calculator = { sum: '' };
 
-/** Gives the screen as it is after one key. */
-export function press(now: Calculator, key: Key): Calculator {
+/** Gives the screen as it is after one key: a button, "Backspace", or a character typed. */
+export function press(now: Calculator, key: string): Calculator {
   if (key === 'C') return START;
   if (key === '=') return { sum: now.sum, ...calculate(now.sum) };
+  // After an answer this goes back into the same sum, so a mistake seen late can still be fixed.
+  if (key === 'Backspace') return { sum: now.sum.slice(0, -1) };
   // After an answer a new sum starts. After a problem the person carries on with the same one.
   return { sum: (now.answer === undefined ? now.sum : '') + key };
 }
 
 type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'altKey' | 'metaKey'>;
 
-/** Which calculator key a keyboard key means, if any. */
-export function keyFor({ key, code, ctrlKey, altKey, metaKey }: KeyPress): Key | undefined {
+/** What to give `press` for a key on the keyboard, or nothing if the key is not for tootee. */
+export function keyFor({ key, code, ctrlKey, altKey, metaKey }: KeyPress): string | undefined {
   // Browser shortcuts, such as Ctrl and + to zoom, stay the browser's.
   if (ctrlKey || altKey || metaKey) return undefined;
   if (key === 'Enter') return '=';
   if (key === 'Escape' || key === 'c') return 'C';
+  if (key === 'Backspace') return key;
   // In many countries this key types a comma, but the person means the decimal point.
   if (code === 'NumpadDecimal' && key === ',') return '.';
-  return KEYS.find((known) => known === key);
+  // An accent key, such as ^ on many keyboards. The browser does not say which one it is.
+  if (key === 'Dead') return '?';
+  // Every other character goes into the sum, even one tootee cannot read. Leaving it out would join
+  // the digits around it: 1,5+2,5 would become 15+25. This way the math refuses it instead.
+  // Only spaces are left out, because they mean nothing in a sum. Keys that type nothing, such as
+  // Tab, have a name longer than one letter.
+  return key.length === 1 && key !== ' ' ? key : undefined;
 }

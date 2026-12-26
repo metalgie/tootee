@@ -2,6 +2,7 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import { APP_NAME } from './src/app-info';
 
 export default defineConfig({
   // GitHub Pages serves the page from metalgie.github.io/tootee/, not from the top of the site.
@@ -15,8 +16,8 @@ export default defineConfig({
       // A new version waits until every tootee window is closed, so it never interrupts a sum.
       registerType: 'prompt',
       manifest: {
-        name: 'tootee',
-        short_name: 'tootee',
+        name: APP_NAME,
+        short_name: APP_NAME,
         description: 'A free, beautiful calculator that works offline',
         display: 'standalone',
         // Plain placeholders, like the icons, until the design is picked.

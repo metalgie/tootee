@@ -1,14 +1,14 @@
 <!-- The whole page. Plain on purpose: the real design comes later, once the owner has picked one. -->
 <script lang="ts">
   import { APP_NAME } from './app-info';
-  import { keyFor, KEYS, press, START, type Calculator, type Key } from './calculator';
+  import { keyFor, KEYS, press, START, type Calculator } from './calculator';
   import { loadSum, saveSum } from './saved-sum';
 
   // Opens with the last finished sum, if one was saved. `$state.raw` tells Svelte to redraw the
   // page each time `now` is replaced.
   let now = $state.raw<Calculator>(loadSum() ?? START);
 
-  function use(key: Key) {
+  function use(key: string) {
     now = press(now, key);
     if (key === '=' && now.answer !== undefined) saveSum(now.sum);
   }
@@ -17,7 +17,7 @@
     // Enter on a button that was reached with Tab already presses that button.
     if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) return;
     const key = keyFor(event);
-    if (key) use(key);
+    if (key !== undefined) use(key);
   }
 </script>
 

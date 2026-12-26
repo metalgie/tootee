@@ -9,7 +9,9 @@ appended to.
   does nothing else.
 - **`src/App.svelte`** is what people see. It passes each click and key press on, and shows the
   result. It works nothing out itself.
-- **`src/calculator.ts`** decides what each key does. Buttons and the keyboard share it.
+- **`src/calculator.ts`** decides what each key does. Buttons and the keyboard share it. A typed
+  character it does not know still goes into the sum, so that the math refuses it: dropping it would
+  quietly make a different sum.
 - **`src/math/`** works out answers. `calculate.ts` is its only door: text in, the exact answer or a
   plain-words problem out. `fraction.ts` holds the exact numbers. Nothing here knows about the page.
 - **`src/saved-sum.ts`** is the only code that touches the browser's storage.

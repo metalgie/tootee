@@ -1,5 +1,6 @@
 // The whole way through, in a real browser: key press, answer, saving, and no internet.
 import { expect, test, type Page } from '@playwright/test';
+import { APP_NAME } from '../src/app-info';
 
 const answer = (page: Page) => page.getByTestId('answer');
 const sum = (page: Page) => page.getByTestId('sum');
@@ -44,6 +45,24 @@ test('an unfinished sum gets a message, not an answer', async ({ page }) => {
   await click(page, '1+=');
   await expect(page.getByRole('alert')).toContainText('two numbers');
   await expect(answer(page)).toBeEmpty();
+});
+
+test('typing something it cannot read gets a message, never the answer to another sum', async ({
+  page,
+}) => {
+  await page.keyboard.type('1,5+2,5');
+  await page.keyboard.press('Enter');
+  await expect(sum(page)).toHaveText('1,5+2,5');
+  await expect(page.getByRole('alert')).toContainText('two numbers');
+  await expect(answer(page)).toBeEmpty();
+});
+
+test('Backspace fixes a typing mistake', async ({ page }) => {
+  await page.keyboard.type('0.1+0.3');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('2');
+  await page.keyboard.press('Enter');
+  await expect(answer(page)).toHaveText('0.3');
 });
 
 test('the sum is still there after a reload, and after closing and reopening', async ({ page }) => {
@@ -108,13 +127,31 @@ test('after one visit it opens and works with the network off', async ({ page, c
   await expect(answer(reopened)).toHaveText('0.3');
 });
 
-test('the browser agrees that it can be installed', async ({ page, context }) => {
-  await page.evaluate(async () => void (await navigator.serviceWorker.ready));
-  const devtools = await context.newCDPSession(page);
-  const { installabilityErrors } = await devtools.send('Page.getInstallabilityErrors');
-  // Test windows are always private ones, and those can never install anything.
-  expect(installabilityErrors.filter((e) => e.errorId !== 'in-incognito')).toEqual([]);
-  const { errors, url } = await devtools.send('Page.getAppManifest');
-  expect(url).toContain('/tootee/');
-  expect(errors).toEqual([]);
+test('it has everything browsers ask for before they offer to install it', async ({ page }) => {
+  // The test browser is a cut-down one, whose own check approves anything. So the rules are written
+  // out here. They come from https://web.dev/articles/install-criteria.
+  const { manifest, measured } = await page.evaluate(async () => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (!link) throw new Error('the page does not mention its manifest');
+    const manifest = await (await fetch(link.href)).json();
+    // Load and measure every icon, so that a missing file or a wrong size is noticed.
+    const measured = await Promise.all(
+      manifest.icons.map(async ({ src }: { src: string }) => {
+        const image = new Image();
+        image.src = new URL(src, link.href).href;
+        await image.decode();
+        return `${image.naturalWidth}x${image.naturalHeight}`;
+      }),
+    );
+    return { manifest, measured };
+  });
+  expect(manifest).toMatchObject({
+    name: APP_NAME,
+    short_name: APP_NAME,
+    start_url: '/tootee/',
+    scope: '/tootee/',
+    display: 'standalone',
+  });
+  expect(measured).toEqual(['192x192', '512x512']);
+  expect(manifest.icons.map(({ sizes }: { sizes: string }) => sizes)).toEqual(measured);
 });
