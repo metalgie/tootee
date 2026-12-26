@@ -1,7 +1,8 @@
 // What each key press does, tested without a page.
+import * as fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { calculate } from './math/calculate';
-import { keyFor, KEYS, press, START, type Calculator } from './calculator';
+import { keyFor, KEYS, press, showSum, START, type Calculator } from './calculator';
 
 const pressAll = (keys: string, from: Calculator = START) =>
   [...keys].reduce((now, key) => press(now, key), from);
@@ -44,18 +45,66 @@ test('a sign after an answer carries on from that answer', () => {
   expect(pressAll('1+1= - 3=')).toEqual({ sum: '2- 3', answer: '−1' });
 });
 
-test('a rounded answer is never carried on as if it were exact', () => {
+test('a sign after a rounded answer carries on from the exact one', () => {
   // 0.333333333333333×3 is not 1.
-  const stuck = pressAll('1÷3=×3=');
-  expect(stuck).toEqual({
-    sum: '≈0.333333333333333×3',
-    problem: expect.stringContaining('rounded'),
-  });
-  // What the message says to do must work.
-  expect(stuck.problem).toContain('Press C');
-  expect(pressAll('C1÷3×3=', stuck)).toEqual({ sum: '1÷3×3', answer: '1' });
+  const done = pressAll('1÷3=×3=');
+  expect(done).toEqual({ sum: '1÷3\n×3', answer: '1' });
+  expect(showSum(done.sum)).toBe('(1÷3)×3');
   // 1×10⁴⁰ is exact, but it is not something that can be typed.
-  expect(pressAll(`1${'0'.repeat(40)}=+1=`)).toHaveProperty('problem');
+  expect(pressAll(`1${'0'.repeat(40)}=÷1${'0'.repeat(39)}=`)).toHaveProperty('answer', '10');
+  // The rounded text itself can still not be used.
+  expect(pressAll('≈0.3×3=')).toHaveProperty('problem');
+});
+
+test('carrying on works with the whole answer, not only with its last number', () => {
+  expect(pressAll('1+2=×3=')).toEqual({ sum: '3×3', answer: '9' });
+  expect(pressAll('1+1÷3=×3=')).toHaveProperty('answer', '4');
+  expect(pressAll('1÷3=+1=×3=')).toHaveProperty('answer', '4');
+});
+
+test('the sum on the screen shows with brackets what was carried on', () => {
+  expect(showSum('')).toBe('');
+  expect(showSum('1+2×3')).toBe('1+2×3');
+  expect(showSum('1÷3\n+1\n×')).toBe('((1÷3)+1)×');
+});
+
+test('a wrong sign after a rounded answer can be swapped, and still counts for all of it', () => {
+  const back = (from: Calculator) => press(from, 'Backspace');
+  const swapped = back(pressAll('1+1÷3=×'));
+  expect(showSum(swapped.sum)).toBe('(1+1÷3)');
+  // Without the brackets this would be 1+1÷3÷2.
+  expect(pressAll('÷2=', swapped)).toHaveProperty('answer', '≈0.666666666666667');
+  // A number after it is refused: it would need a sign.
+  expect(pressAll('5=', swapped)).toHaveProperty('problem');
+  // One more step back opens the first sum again.
+  expect(back(swapped)).toEqual({ sum: '1+1÷3' });
+  expect(pressAll('=', swapped)).toEqual({ sum: '1+1÷3', answer: '≈1.33333333333333' });
+  expect(pressAll('=×3=', swapped)).toEqual({ sum: '1+1÷3\n×3', answer: '4' });
+  // A space typed in between says nothing, and must not leave an empty pair of brackets.
+  expect(pressAll(' =×3=', swapped)).toEqual({ sum: '1+1÷3\n×3', answer: '4' });
+});
+
+test('random steps, each followed by =, are worked out exactly from left to right', async () => {
+  const step = fc.record({
+    sign: fc.constantFrom('+', '−', '×', '÷'),
+    number: fc.integer({ min: 1, max: 99 }),
+  });
+  await fc.assert(
+    fc.property(fc.nat({ max: 99 }), fc.array(step, { maxLength: 12 }), (start, steps) => {
+      let top = BigInt(start);
+      let bottom = 1n;
+      let now = pressAll(`${start}=`);
+      for (const { sign, number } of steps) {
+        const n = BigInt(number);
+        if (sign === '+') top += n * bottom;
+        if (sign === '−') top -= n * bottom;
+        if (sign === '×') top *= n;
+        if (sign === '÷') bottom *= n;
+        now = pressAll(`${sign}${number}=`, now);
+      }
+      expect({ answer: now.answer }).toEqual(calculate(`${top}÷${bottom}`));
+    }),
+  );
 });
 
 test('C clears everything', () => {

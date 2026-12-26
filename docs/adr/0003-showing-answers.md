@@ -24,14 +24,13 @@ All of this lives in `src/math/show.ts`.
 - **A minus is written −,** the real minus sign. Many screen readers skip the shorter `-` on the
   keyboard and would read −3 as 3.
 - **Rounding is only for showing.** The rounded text never goes back into a sum. A sign pressed
-  after an ordinary exact answer carries on from it. After a rounded one the ≈ goes along, and the
-  math refuses it with a message.
+  after an ordinary exact answer carries on from it. After any other, the sum itself is carried on:
+  `0004-carrying-on.md`. A ≈ typed into a sum is refused
+  with a message.
 
 ## Consequences
 
 - The ≈ is part of the answer's text, so no design can forget to show it.
-- `(1÷3)×3` in two steps is refused for now, while 1÷3×3 in one sum is 1. Making the two-step way
-  work needs the exact fraction kept next to the shown answer. That belongs with the buttons (issue 8).
 - An answer pasted into a spreadsheet may have to be typed with a plain `-`. Copying the answer, which
   comes after version 1, can swap the sign.
 - The two limits are the constants at the top of `show.ts`.
