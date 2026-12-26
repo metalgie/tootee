@@ -25,8 +25,7 @@ All of this lives in `src/math/show.ts`.
   keyboard and would read −3 as 3.
 - **Rounding is only for showing.** The rounded text never goes back into a sum. A sign pressed
   after an ordinary exact answer carries on from it. After any other, the sum itself is carried on:
-  `0004-carrying-on.md`. A ≈ that is typed or pasted is
-  refused with a message.
+  `0004-carrying-on.md`. A ≈ that is typed or pasted is refused with a message.
 
 ## Consequences
 

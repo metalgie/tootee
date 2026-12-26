@@ -1,7 +1,8 @@
 <!-- The whole page. Plain on purpose: the real design comes later, once the owner has picked one. -->
 <script lang="ts">
   import { APP_NAME } from './app-info';
-  import { insert, keyFor, KEYS, press, showSum, START, type Calculator } from './calculator';
+  import { keyFor, KEYS, press, pressEach, showSum, START, type Calculator } from './calculator';
+  import { paste } from './paste';
   import { loadSum, saveSum } from './saved-sum';
 
   // What a screen reader says for a button. The digits say themselves.
@@ -24,7 +25,6 @@
   function show(next: Calculator) {
     now = next;
     if (now.answer !== undefined) saveSum(now.sum);
-    listen();
   }
 
   const use = (key: string) => show(press(now, key));
@@ -38,31 +38,41 @@
     if (event instanceof InputEvent && event.isComposing) return;
     const text = field.value;
     field.value = '';
-    if (text) show(insert(now, text));
+    // Undo and redo put back what was in the field before, and the sum has that already.
+    if (event instanceof InputEvent && event.inputType.startsWith('history')) return;
+    show(pressEach(now, text));
   }
 
-  /** Makes the field receive what is typed, unless a button was reached with Tab. */
+  /** Makes the field receive what is typed, and Enter mean = and not a button that Tab was on. */
   function listen() {
     // Not on a phone or tablet: there the buttons are for typing, and a field may bring up a keyboard
     // or a bar over them.
-    if (document.activeElement !== document.body || !matchMedia('(pointer: fine)').matches) return;
-    field.focus({ preventScroll: true });
+    if (matchMedia('(pointer: fine)').matches) field.focus({ preventScroll: true });
+    else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
 
-  function onclick() {
+  function onclick(event: MouseEvent) {
+    const onButton = event.target instanceof HTMLButtonElement;
+    // Enter and Space click the button that Tab is on, too. It stays selected, to go on from there.
+    if (onButton && event.detail === 0) return;
     // Someone who has just selected the answer wants to copy it. The field would undo that.
-    if (getSelection()?.type !== 'Range') listen();
+    if (onButton || getSelection()?.type !== 'Range') listen();
   }
 
   function onpaste(event: ClipboardEvent) {
     event.preventDefault();
     const text = event.clipboardData?.getData('text/plain');
-    if (text) show(insert(now, text, event.clipboardData?.getData('text/html')));
+    if (text) show(paste(now, text, event.clipboardData?.getData('text/html')));
+    listen();
   }
 
   function onkey(event: KeyboardEvent) {
-    // These keys are for the characters that are still being put together.
-    if (event.isComposing) return;
+    // These keys are for the characters that are still being put together. Safari marks the last one
+    // only with this number. Keys for accents can have it too, and those do count.
+    if (event.isComposing || (event.keyCode === 229 && event.key !== 'Dead')) return;
+    // Ctrl and A finds nothing to select in the field. Without it, the browser selects the whole page.
+    // 65 is the A, also with Caps Lock on or with another alphabet.
+    if ((event.ctrlKey || event.metaKey) && event.keyCode === 65) field.blur();
     // Enter and Space on a button that was reached with Tab already press that button.
     const pressesButton = event.key === 'Enter' || event.key === ' ';
     if (pressesButton && event.target instanceof HTMLButtonElement) return;
@@ -73,6 +83,7 @@
     // The number pad would scroll the page with Num Lock off.
     if (event.type === 'keypress' || event.code.startsWith('Numpad')) event.preventDefault();
     use(key);
+    listen();
   }
 
   // Two thumbs typing quickly are on the screen together for a moment. Browsers send no click then, so
@@ -93,6 +104,7 @@
     if (!event.defaultPrevented) return;
     // Any button touched before this one counts first, even if its finger is still down.
     for (const each of touched.splice(0, touched.indexOf(key) + 1)) use(each);
+    listen();
   }
 
   /** The browser took the fingers over to scroll or zoom the page, so they pressed nothing. */
@@ -111,7 +123,15 @@
   });
 </script>
 
-<svelte:window onkeydown={onkey} onkeypress={onkey} {onpaste} {onclick} {onpointercancel} />
+<!-- The browser copies only after `oncopy`, and what is selected must still be selected then. -->
+<svelte:window
+  onkeydown={onkey}
+  onkeypress={onkey}
+  oncopy={() => setTimeout(listen)}
+  {onpaste}
+  {onclick}
+  {onpointercancel}
+/>
 
 <main>
   <h1>{APP_NAME}</h1>
@@ -190,6 +210,13 @@
   .result {
     min-height: 6rem;
     margin-bottom: 0.5rem;
+  }
+
+  /* Can only be selected as a whole. A double-click would leave out the − of −3, and the ≈ of a rounded
+     answer, which could then be pasted as if it were exact. */
+  output {
+    -webkit-user-select: all;
+    user-select: all;
   }
 
   .problem {

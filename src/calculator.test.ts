@@ -1,8 +1,8 @@
 // What each key press does, tested without a page.
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { calculate, MAX_SUM_LENGTH } from './math/calculate';
-import { insert, keyFor, KEYS, press, showSum, START, type Calculator } from './calculator';
+import { calculate } from './math/calculate';
+import { keyFor, KEYS, press, pressEach, showSum, START, type Calculator } from './calculator';
 
 const pressAll = (keys: string, from: Calculator = START) =>
   [...keys].reduce((now, key) => press(now, key), from);
@@ -42,6 +42,7 @@ test('a sign after an answer carries on from that answer', () => {
   expect(pressAll('1+1=−3=')).toEqual({ sum: '2−3', answer: '−1' });
   expect(pressAll('2-5=×2=')).toEqual({ sum: '−3×2', answer: '−6' });
   expect(pressAll('1+1=*4=')).toEqual({ sum: '2*4', answer: '8' });
+  expect(pressAll('5+7.5=×2=')).toEqual({ sum: '12.5×2', answer: '25' });
   expect(pressAll('1+1= - 3=')).toEqual({ sum: '2- 3', answer: '−1' });
 });
 
@@ -241,62 +242,26 @@ test('the number pad types numbers with Num Lock off too', () => {
   expect(keyFor(key('Home', { code: 'Home' }))).toBeUndefined();
 });
 
-describe('text that arrives all at once, such as pasted text', () => {
-  const answered = pressAll('1+1=');
+// The symbol panel of Windows, dictation and Japanese keyboards hand over text, not key presses.
+describe('characters that arrive without a key press', () => {
+  test('count the same as their keys, however many arrive at once', async () => {
+    // As a sum by itself, −5 would be the answer.
+    expect(pressEach(pressAll('1+2='), '−５=')).toEqual({ sum: '3−5', answer: '−2' });
+    // Without the space it would be 5÷05, and that is 1.
+    expect(pressEach(pressEach(pressAll('5÷0='), ' '), '5=')).toHaveProperty('problem');
 
-  test.each([
-    ['0.1+0.2', '0.3'],
-    [' 0.1 + 0.2\n', '0.3'],
-    ['1+2\r\n+3', '6'],
-    ['1+2\n×3', '7'], // the line break of someone else's text is only a space
-    ['１＋２', '3'], // the wide letters of Chinese and Japanese keyboards
-  ])('%j is read as a sum', (text, answer) => {
-    expect(press(insert(START, text), '=')).toHaveProperty('answer', answer);
+    const pieces = fc.array(fc.string({ unit: fc.constantFrom(...'0123456789.+-×÷≈,= ') }));
+    await fc.assert(
+      fc.property(pieces, (pieces) => {
+        const now = pieces.reduce((now, piece) => pressEach(now, piece), START);
+        expect(now).toEqual(pressAll(pieces.join('')));
+      }),
+    );
   });
 
-  test.each(['1,5+2,5', '1 000+1', '$5+1', '2^3+1', '1+2=3', '=1+2', '1–2', '1\n2', '2\u200b3'])(
-    '%j is refused, never turned into another sum',
-    (text) => {
-      expect(press(insert(START, text), '=')).toHaveProperty('problem');
-      // Also when the person goes on with it.
-      expect(pressAll('+1=', insert(START, text))).toHaveProperty('problem');
-    },
-  );
-
-  test('goes behind an unfinished sum, as in any text field', () => {
-    expect(insert(pressAll('5×'), '2+1')).toEqual({ sum: '5×2+1' });
-    expect(insert(pressAll('5÷0='), '.5')).toEqual({ sum: '5÷0.5' });
-  });
-
-  test('is a sum of its own after an answer', () => {
-    // Carrying on would answer 2-5+2.
-    expect(insert(answered, '-5+2')).toEqual({ sum: '-5+2' });
-    expect(insert(answered, '7')).toEqual({ sum: '7' });
-  });
-
-  test('a sign alone after an answer carries on, as when it is typed', () => {
-    expect(insert(answered, '÷')).toEqual({ sum: '2÷' });
-    expect(insert(pressAll('1÷3='), '×')).toEqual({ sum: '1÷3\n×' });
-  });
-
-  test('= at the end works the sum out', () => {
-    expect(insert(START, '1+2 =\n')).toEqual({ sum: '1+2 ', answer: '3' });
-    expect(insert(pressAll('1+2'), '=')).toEqual({ sum: '1+2', answer: '3' });
-  });
-
-  test('nothing, or only spaces after an answer, changes nothing', () => {
-    expect(insert(answered, '')).toBe(answered);
-    expect(insert(answered, ' \n')).toBe(answered);
-    expect(insert(pressAll('1='), '')).toEqual(pressAll('1='));
-    expect(insert(pressAll('5÷0='), '')).toEqual(pressAll('5÷0='));
-  });
-
-  test('far too much is not taken in, and says so in the sum, so that nothing can be answered', () => {
-    // Cut off, or left out without a trace, it could be answered as another sum.
-    const stuck = insert(pressAll('12'), '1'.repeat(MAX_SUM_LENGTH + 1));
-    expect(stuck).toEqual({ sum: '12…', problem: expect.stringContaining('too long') });
-    expect(pressAll('+1=', stuck)).toHaveProperty('problem');
-    expect(press(stuck, 'Backspace')).toEqual({ sum: '12' });
+  test('never start over halfway, as the key C does', () => {
+    // Otherwise 2 would be the answer.
+    expect(pressEach(START, '5+C2=')).toHaveProperty('problem');
   });
 });
 

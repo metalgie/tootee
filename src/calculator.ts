@@ -1,5 +1,5 @@
 // What each key does. Buttons and the keyboard both end up in `press`, so they cannot disagree.
-import { calculate, isSign, MAX_SUM_LENGTH } from './math/calculate';
+import { calculate, isSign } from './math/calculate';
 
 /** Every key that has a button. C starts over, and Backspace takes away the last character. */
 // prettier-ignore
@@ -47,50 +47,17 @@ export function press(now: Calculator, key: string): Calculator {
   return { sum: (isPlainNumber ? now.answer : `${now.sum}\n`) + key };
 }
 
-/** Stands for text that was left out. The math cannot read it, so no answer can come of the rest. */
-const LEFT_OUT = '…';
-
-/** Raised or lowered text. As plain text 2³ often becomes 23, which is another number. */
-const RAISED = /<(sup|sub|math)\b|vertical-align:\s*(super|sub)/i;
+/** Chinese and Japanese keyboards can type wide letters: ＋ is the same sign as +. */
+export const toNarrow = (text: string) =>
+  text.replace(/[！-～]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0));
 
 /**
- * Gives the screen as it is after text that arrives all at once: pasted, dictated, or picked from
- * the symbol panel of Windows. `html` is the same text with its looks, if there is any.
- *
- * It goes in as if it were typed, with everything tootee cannot read, so that the math refuses it.
+ * Gives the screen as it is after characters that arrive without key presses, such as from the
+ * symbol panel of Windows. Each one counts as if its key was pressed, however many arrive at once.
  */
-export function insert(now: Calculator, text: string, html = ''): Calculator {
-  const before = now.answer === undefined ? now.sum : '';
-  if (text.length > MAX_SUM_LENGTH) {
-    return { sum: before + LEFT_OUT, problem: 'That text is too long for a sum.' };
-  }
-  if (RAISED.test(html)) {
-    return {
-      sum: before + LEFT_OUT,
-      problem: 'tootee cannot read raised or lowered text. Type the sum instead.',
-    };
-  }
-
-  const plain = text
-    // Chinese and Japanese keyboards can type wide letters: ＋ is the same sign as +.
-    .replace(/[！-～]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0))
-    // A line break in someone else's text is only a space. In a sum it would carry something on.
-    .replace(/\s+/g, ' ');
-  // As when typed, = at the end works the sum out. Anywhere else the math refuses it.
-  const written = plain.replace(/= ?$/, '');
-
-  let next = now;
-  if (written.trim() === '') {
-    // After an answer or a problem, spaces say nothing. In a sum they do: 1 2 is not 12.
-    if (written && !now.answer && !now.problem) next = { sum: now.sum + written };
-  } else if (now.answer !== undefined && isSign(written.trim())) {
-    next = press(now, written.trim());
-  } else {
-    // After an answer this is a sum by itself: carrying on with -5+2 would answer another one.
-    next = { sum: before + written };
-  }
-  return written === plain ? next : press(next, '=');
-}
+export const pressEach = (now: Calculator, text: string) =>
+  // In small letters, because a C in the middle would start over and leave only what comes after it.
+  [...toNarrow(text).toLowerCase()].reduce((next, character) => press(next, character), now);
 
 /** Keys that type nothing, but that some browsers report as typed anyway. */
 const NOT_TYPED = ['Enter', 'Escape', 'Backspace', 'Tab', 'Delete'];

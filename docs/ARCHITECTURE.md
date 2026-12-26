@@ -12,14 +12,14 @@ appended to.
   here, and what they do is in `calculator.ts`. Whatever the design, two things must stay true: the
   buttons never move, so that a second click cannot hit the wrong one, and no part of an answer is
   ever hidden. On a touch screen it follows each finger itself, because browsers lose taps that
-  overlap. Pasted text, and characters that arrive without a key press, come in through a text field
-  that nobody sees.
+  overlap. Characters that arrive without a key press come in through a text field that nobody sees.
 - **`src/calculator.ts`** decides what each key does. Buttons and the keyboard share it. A typed
   character it does not know still goes into the sum, so that the math refuses it: dropping it would
   quietly make a different sum. A sign pressed after an answer carries on from that answer. After a
   rounded one, the whole sum stays and goes on with a new line, so nothing rounded is ever used:
-  `docs/adr/0004-carrying-on.md`. Text that arrives all at once goes through `insert`, by the same
-  rules: `docs/adr/0005-typing-and-pasting.md`.
+  `docs/adr/0004-carrying-on.md`.
+- **`src/paste.ts`** decides what pasted text does. It is stricter than typing, because text can lose
+  something on its way through the clipboard: `docs/adr/0005-typing-and-pasting.md`.
 - **`src/math/`** works out answers. `calculate.ts` is its only door: text in, the answer or a
   plain-words problem out. It reads the sum and works it out in the right order. `fraction.ts` holds
   the exact numbers. `show.ts` writes the finished answer in digits, and is the only place that may
@@ -33,7 +33,7 @@ appended to.
 ## How it moves
 
 A key press goes `App.svelte` → `calculator.ts` → `math/calculate.ts`, and the answer comes back the
-same way. After a finished sum, `App.svelte` asks `saved-sum.ts` to remember it.
+same way. Pasted text goes `App.svelte` → `paste.ts`, and waits there for the =. After a finished sum, `App.svelte` asks `saved-sum.ts` to remember it.
 
 Vite turns `src/` into plain files in `dist/`. The browser loads those, and everything after that
 happens on the person's device. There is no server of ours.
@@ -57,5 +57,5 @@ opens empty.
 - Checks on every change: `.github/workflows/ci.yml`.
 - Why these tools: `docs/adr/0001-the-stack.md`. Why exact fractions:
   `docs/adr/0002-exact-fractions.md`. How answers are shown: `docs/adr/0003-showing-answers.md`. How a
-  sum goes on after an answer: `docs/adr/0004-carrying-on.md`. What keys and pasted text do:
+  sum goes on after an answer: `docs/adr/0004-carrying-on.md`. What typing and pasting do:
   `docs/adr/0005-typing-and-pasting.md`.

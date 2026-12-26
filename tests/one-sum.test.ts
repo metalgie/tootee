@@ -122,7 +122,7 @@ for (const { width, letters } of [
     });
     expect(isAtEnd).toBe(true);
 
-    // The longest message.
+    // A long message.
     await click(page, 'C');
     await typeWithoutKey(page, '≈');
     await click(page, '1=');
@@ -159,6 +159,19 @@ test.describe('on a touch screen', () => {
   }) => {
     await button(page, '7').tap();
     await expect(sum(page)).toHaveText('7');
+    await expect(page.locator('input:focus')).toHaveCount(0);
+  });
+
+  // A tablet can have a keyboard with real keys.
+  test('Enter means = after typing or tapping, also when Tab was on a button', async ({ page }) => {
+    await button(page, '7').focus();
+    await page.keyboard.type('1+1');
+    await page.keyboard.press('Enter');
+    await expect(answer(page)).toHaveText('2');
+    await button(page, 'C').focus();
+    for (const key of '3+4') await button(page, key).tap();
+    await page.keyboard.press('Enter');
+    await expect(answer(page)).toHaveText('7');
     await expect(page.locator('input:focus')).toHaveCount(0);
   });
 
@@ -301,6 +314,22 @@ test('Enter on a button reached with Tab presses that button, once', async ({ pa
   await page.keyboard.press('Enter');
   await expect(sum(page)).toHaveText('7');
   await expect(answer(page)).toBeEmpty();
+  // It stays selected, so that a person can go on from there.
+  await expect(button(page, '7')).toBeFocused();
+});
+
+test('Enter means = again after typing or clicking, also when Tab was on a button', async ({
+  page,
+}) => {
+  // Pressing the 7 again would leave 1+17 without an answer, and pressing C would lose the sum.
+  await button(page, '7').focus();
+  await page.keyboard.type('1+1');
+  await page.keyboard.press('Enter');
+  await expect(answer(page)).toHaveText('2');
+  await button(page, 'C').focus();
+  await click(page, '3+4');
+  await page.keyboard.press('Enter');
+  await expect(answer(page)).toHaveText('7');
 });
 
 test('Space on a button reached with Tab presses that button, and adds no space', async ({
@@ -359,12 +388,13 @@ test('characters that arrive without a key press are not lost', async ({ page })
   await page.getByRole('heading').click();
   await page.keyboard.insertText('−');
   await page.keyboard.type('1');
+  // Undo and redo must not bring any of it back a second time.
+  for (const keys of ['ControlOrMeta+z', 'ControlOrMeta+Shift+z', 'ControlOrMeta+y']) {
+    await page.keyboard.press(keys);
+    await expect(sum(page)).toHaveText('6÷2+1+5−1');
+  }
   await page.keyboard.insertText('=');
-  await expect(sum(page)).toHaveText('6÷2+1+5−1');
   await expect(answer(page)).toHaveText('8');
-  // Undo must not bring any of it back a second time.
-  await page.keyboard.press('ControlOrMeta+z');
-  await expect(sum(page)).toHaveText('6÷2+1+5−1');
 });
 
 test('characters that are put together first, as in Japanese, count once', async ({ page }) => {
@@ -376,68 +406,129 @@ test('characters that are put together first, as in Japanese, count once', async
   await expect(sum(page)).toHaveText('4+');
   await devtools.send('Input.insertText', { text: '１２' });
   await expect(sum(page)).toHaveText('4+12');
+  // The key that ends it must not work the sum out or clear it as well. Safari reports that key a
+  // moment too late, and marks it only with the number 229.
+  for (const key of ['Enter', 'Escape']) {
+    await page.locator('input').dispatchEvent('keydown', { key, keyCode: 229 });
+  }
+  await expect(sum(page)).toHaveText('4+12');
+  await expect(answer(page)).toBeEmpty();
+  // A key for accents, such as ^, has that number on a Mac too. Lost, 2^3 would become 23.
+  await page.locator('input').dispatchEvent('keydown', { key: 'Dead', keyCode: 229 });
+  await expect(sum(page)).toHaveText('4+12?');
 });
 
-test.describe('pasting', () => {
+test.describe('copying and pasting', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-  async function paste(page: Page, text: string, html?: string) {
-    await page.evaluate(
-      async ([text, html]) => {
-        const items: Record<string, string> = { 'text/plain': text ?? '' };
-        if (html) items['text/html'] = html;
-        await navigator.clipboard.write([new ClipboardItem(items)]);
-      },
-      [text, html],
-    );
+  const copied = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+
+  async function paste(page: Page, text: string) {
+    await page.evaluate((text) => navigator.clipboard.writeText(text), text);
     await page.keyboard.press('ControlOrMeta+v');
   }
 
-  test('a pasted sum is read, also with a button reached with Tab', async ({ page }) => {
+  /** Copies everything on another page, as a person would, and pastes it. */
+  async function pasteFrom(page: Page, html: string) {
+    const other = await page.context().newPage();
+    await other.setContent(html);
+    await other.keyboard.press('ControlOrMeta+a');
+    await other.keyboard.press('ControlOrMeta+c');
+    await other.close();
+    await page.keyboard.press('ControlOrMeta+v');
+  }
+
+  test('a pasted sum is worked out after Enter, also when Tab was on a button', async ({
+    page,
+  }) => {
+    await button(page, '7').focus();
     await paste(page, ' 0.1 + 0.2\n');
+    await expect(sum(page)).toHaveText('0.1 + 0.2');
     await page.keyboard.press('Enter');
     await expect(answer(page)).toHaveText('0.3');
-    await button(page, '7').focus();
-    await paste(page, '1÷4=');
-    await expect(answer(page)).toHaveText('0.25');
-    await page.reload();
-    await expect(answer(page)).toHaveText('0.25');
   });
 
-  test('a pasted sum that it cannot read is refused', async ({ page }) => {
-    await paste(page, '1,5+2,5');
+  test('pasted text never joins the sum that is there', async ({ page }) => {
+    // Otherwise the answer would be that of 5/01+2.
+    await page.keyboard.type('5/0=');
+    await paste(page, '1+2');
     await page.keyboard.press('Enter');
-    await expect(sum(page)).toHaveText('1,5+2,5');
-    await expect(page.getByRole('alert')).toContainText('cannot read');
+    await expect(page.getByRole('alert')).not.toBeEmpty();
+    await expect(answer(page)).toBeEmpty();
   });
 
-  test('small raised digits are refused, because as plain text 2³ becomes 23', async ({ page }) => {
-    for (const html of [
-      '2<sup>3</sup>+1',
-      '2<span style="vertical-align: super">3</span>+1',
-      '<math><msup><mn>2</mn><mn>3</mn></msup></math>+1',
-    ]) {
-      await paste(page, '23+1', html);
-      await expect(page.getByRole('alert')).not.toBeEmpty();
+  for (const [what, html] of [
+    ['raised digits', '<p>2<sup>3</sup>+1</p>'],
+    ['a raised minus', '<p>10<span style="position: relative; top: -0.5em">-3</span></p>'],
+    ['a price with small cents', '<p>12<small>99</small></p>'],
+    ['a picture', '<p>2<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="9">3</p>'],
+    ['something crossed out', '<p><del>20</del>15</p>'],
+    ['two cells', '<table><tr><td>5</td><td>-3</td></tr></table>'],
+    ['two lines', '<p>1+2</p><p>-3+4</p>'],
+  ] as const) {
+    test(`text from a page with ${what} is refused`, async ({ page }) => {
+      await pasteFrom(page, html);
+      await expect(page.getByRole('alert')).toContainText('Press C');
       await page.keyboard.press('Enter');
       await expect(page.getByRole('alert')).not.toBeEmpty();
       await expect(answer(page)).toBeEmpty();
+    });
+  }
+
+  test('a number from a page or a table is read', async ({ page }) => {
+    for (const html of [
+      '<p>Total</p><style>p { display: none }</style><b>1234.56</b>',
+      '<table><tr><td style="border: 1px solid">1234.56</td></tr></table>',
+    ]) {
+      await pasteFrom(page, html);
+      await page.keyboard.type('+1=');
+      await expect(answer(page)).toHaveText('1235.56');
       await page.keyboard.press('Escape');
     }
-    await paste(page, '23+1', '<b style="vertical-align: middle">23</b>+1');
-    await page.keyboard.press('Enter');
-    await expect(answer(page)).toHaveText('24');
   });
 
-  test('copying the answer with the mouse and the keyboard works', async ({ page }) => {
+  test('a double-click copies the whole answer, with its − or ≈', async ({ page }) => {
+    await click(page, '1−4=');
+    await answer(page).dblclick();
+    await page.keyboard.press('ControlOrMeta+c');
+    expect(await copied(page)).toBe('−3');
+    await click(page, 'C1÷3=');
+    await answer(page).dblclick();
+    await page.keyboard.press('ControlOrMeta+c');
+    expect(await copied(page)).toBe('≈0.333333333333333');
+    // Pasted without the ≈, ×3 would make it 0.999999999999999.
+    await click(page, 'C');
+    await page.keyboard.press('ControlOrMeta+v');
+    await click(page, '×3=');
+    await expect(page.getByRole('alert')).toContainText('rounded');
+  });
+
+  test('a sign from the symbol panel still arrives after the answer was copied', async ({
+    page,
+  }) => {
     await click(page, '1÷4=');
     await answer(page).dblclick();
     await page.keyboard.press('ControlOrMeta+c');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('0.25');
-    // And typing goes on afterwards.
-    await page.keyboard.type('5+1');
-    await page.keyboard.insertText('0');
-    await expect(sum(page)).toHaveText('5+10');
+    await expect(page.locator('input')).toBeFocused();
+    expect(await copied(page)).toBe('0.25');
+    await page.keyboard.insertText('×');
+    await page.keyboard.type('5=');
+    await expect(answer(page)).toHaveText('1.25');
+    // Also when something is still selected while a button is clicked.
+    await page.getByRole('heading').dblclick();
+    await click(page, '+');
+    await page.keyboard.insertText('1');
+    await expect(sum(page)).toHaveText('1.25+1');
+  });
+
+  test('without a mouse, the whole page can still be selected and copied', async ({ page }) => {
+    await page.evaluate(() => navigator.clipboard.writeText('from another test'));
+    await page.keyboard.type('1/4=');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('ControlOrMeta+c');
+    expect(await copied(page)).toContain('0.25');
+    await page.keyboard.type('5+1=');
+    await expect(answer(page)).toHaveText('6');
   });
 });
 

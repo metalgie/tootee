@@ -1,4 +1,4 @@
-# 5. Whatever is typed or pasted goes into the sum, and nothing is dropped quietly
+# 5. Whatever is typed goes into the sum, and pasted text is refused when in doubt
 
 **Date:** 2026-12-27. **Status:** accepted.
 
@@ -8,27 +8,44 @@ If a character gets lost, the digits around it join: 1,5+2,5 becomes 15+25, and 
 calculated answer to another sum. Key presses are only one way in. People also paste, dictate, use
 the symbol panel of Windows (the Windows key and a full stop), or have Num Lock off without knowing.
 
+Copied text loses more than characters. As plain text, 2³ often becomes 23, a price of 12 with small
+raised cents becomes 1299, and a sign that is a picture disappears.
+
 ## Decision
 
-- **Pasted text is read**, as if it were typed. Ignoring it would be safe too, but copying a sum from
-  a message is an everyday thing to do. What tootee cannot read goes in as well, so that the math
-  refuses the sum and says why. A line break counts as a space.
-- **After an answer, pasted text is a sum by itself.** Carrying on would turn a pasted -5+2 into
-  2-5+2. Only a sign alone carries on, as when it is typed.
-- **Raised digits are refused.** Copied as plain text, 2³ often becomes 23. The clipboard also has the
-  looks of the text, which give that away.
-- **Text that is too long leaves a …**, which the math refuses. Cut short, it would be another sum.
-- **A text field that nobody sees receives the rest.** Browsers deliver characters without a key press
-  only to a text field. On phones and tablets it is not selected, because the buttons are there and a
-  keyboard could cover them.
+Typing:
+
+- **Characters without a key press count one by one, as if their keys were pressed.** Browsers hand
+  them only to a text field, so there is one that nobody sees. On phones and tablets it is not
+  selected, because the buttons are there and a keyboard could cover them.
 - **The number pad types digits with Num Lock off too.** Moving around has no use in a calculator.
 - **Delete does the same as Backspace,** because there is no cursor. If a person expected something
   else, it costs one character and not the whole sum. Escape starts over, as C does.
+- **Enter means = as soon as something is typed or clicked,** also when Tab was on a button before.
+
+Pasting:
+
+- **Pasted text is read.** Ignoring it would be safest, but then people would type long numbers by
+  hand, and make mistakes there.
+- **It is refused if something can have got lost:** when the looks change inside it, which the
+  clipboard tells, or when it has several lines or cells. That also refuses harmless text, such as a
+  sum with one bold number. Typing it costs a moment, and a wrong answer costs more. What was refused
+  leaves a … in the sum, which the math cannot read, so nothing can be answered by accident.
+- **It never makes one number out of two.** 12 and a pasted 10+2 stay apart, and the math says that a
+  sign is missing.
+- **It is never worked out by itself,** also when it ends in =. The person sees first what was read.
+- **After an answer it is a sum of its own.** Carrying on would turn a pasted -5+2 into 2-5+2.
+
+Copying: the answer can only be selected as a whole. A double-click on ≈0.333333333333333 would leave
+out the ≈, and the rounded number could be pasted as if it were exact.
 
 ## Consequences
 
-- With a button selected by Tab, the hidden field is not. Key presses and pasting still work then, but
-  the symbol panel does not.
+- **What the clipboard does not tell, tootee cannot know.** A PDF, or pasting as plain text, hands over
+  10³ as 103 and nothing else. The person can see that in the sum before pressing =.
+- A point is always the decimal point. A comma is refused, because it means a decimal point in some
+  countries and thousands in others.
+- Right after Tab has reached a button, the symbol panel has nowhere to put its characters. Key
+  presses and pasting work.
 - Languages that put characters together from several keys, such as Japanese, can do so. What is being
   put together shows only once it is done.
-- A comma is refused, because it means a decimal point in some countries and thousands in others.
