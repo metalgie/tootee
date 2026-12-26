@@ -50,4 +50,5 @@ not count. A Markdown-only change needs no review.
   `npm install --no-save @stryker-mutator/core@10.2.0 @stryker-mutator/vitest-runner@10.2.0`, then
   `npx stryker run --testRunner vitest --mutate 'src/math/*.ts,!src/math/*.test.ts' --reporters clear-text`,
   and `npm ci` to remove it. Each mistake that survives needs a test, or a reason why it changes
-  nothing a person could see.
+  nothing a person could see. The pull request that closed issue 5 gives the reasons for the 11 that
+  survived then.
