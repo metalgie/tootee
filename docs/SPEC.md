@@ -1,0 +1,85 @@
+# tootee: the spec
+
+<!-- What this file is for: the agreement on what tootee is. Everything built must trace back to it. -->
+
+**Written:** 2026-12-27. **Status:** approved 2026-12-27.
+
+## What it is
+
+A free, beautiful calculator for anyone who needs to do math. It opens from a link, can be
+installed, and works without internet.
+
+## The problem it solves
+
+Working sums out by hand is slow. Calculators already exist, so tootee has to earn its place by
+being the most beautiful and festive one people have used, while always being right.
+
+## Who uses it
+
+The public: anyone with a sum to do, comfortable opening a link or installing an app. The hope is
+millions of people. The math runs on each person's own device, so more users need no extra server.
+
+## Where it runs
+
+- A web page hosted free by GitHub (GitHub Pages), installable from the browser.
+- Works offline after the first visit.
+- Windows is the first system it must work on. Phones, Mac and Linux follow.
+
+## Version 1 does
+
+- Adds, subtracts, multiplies and divides.
+- Handles decimals and negative numbers exactly: 0.1 + 0.2 shows 0.3.
+- Explains problems such as dividing by zero in plain words.
+- Takes input from on-screen buttons and from the keyboard.
+- Keeps a history of past sums, still there after closing, until the person clears it.
+- Looks spectacular: a festive design with rich animation, chosen by the owner from real options.
+  It stays readable, and calms down for people whose device asks for less motion.
+- Opens and works with the internet off, after the first visit.
+
+## Not yet (explicitly out of version 1)
+
+- Percentages and brackets
+- One-click copy of the answer
+- Graphs
+- Algebra and calculus
+- Unit conversion
+- App stores and a downloadable Windows installer
+
+**Never:** sign-in, accounts or syncing.
+
+## Done looks like
+
+- "I can open tootee on my Windows computer, turn the internet off, and do my everyday sums."
+- "Every answer is right", proven by automatic tests that include the tricky decimal cases.
+- "I can close tootee, open it again, and my history is still there until I clear it."
+
+## Data
+
+Only the history is stored, in the browser on the person's own device. tootee sends no sums,
+history or usage information anywhere. GitHub, as the host, sees ordinary web page visits. There is
+no backup: a lost history is acceptable, because sums can be redone.
+
+## Integrations
+
+None. GitHub hosts the code and the page.
+
+## Money, licence, publishing
+
+Free, with no ads or tracking. The code is public under the MIT licence, published as `metalgie`
+with the email address hidden. Anyone may suggest a change; only the owner's side accepts it.
+Releasing to the public page always needs the owner's word.
+
+## Risks, in order
+
+1. **Wrong answers.** Computers store many decimals slightly wrong. The walking skeleton proves
+   exact math first.
+2. **Looks that slow it down.** Heavy animation could make it lag on weaker devices. Key presses
+   must always feel instant.
+3. **Offline failing quietly.** Tested automatically with the network turned off.
+4. **Nobody finding it.** Not solved in version 1.
+
+## Open questions
+
+- Which design? The owner picks from real options before the full look is built.
+- How many digits should endless answers such as 1 ÷ 3 show? Decided when the math is built.
+- Is anyone else already using the name "tootee"? To check before the first public release.
