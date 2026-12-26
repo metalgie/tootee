@@ -4,7 +4,7 @@
   import { APP_NAME } from './app-info';
   import { keyFor, KEYS, keysIn, press, showSum, START, type Calculator } from './calculator';
   import { paste } from './paste';
-  import { addSum, clearHistory, loadHistory, type PastSum } from './history';
+  import { addSum, clearHistory, isCleared, loadHistory, type PastSum } from './history';
 
   // What a screen reader says for a button. The digits say themselves.
   const NAMES: Partial<Record<(typeof KEYS)[number], string>> = {
@@ -66,16 +66,23 @@
     target instanceof Element ? target.closest('button') : null;
 
   // Clicking in the history can put something else under the mouse: the page scrolls up to show the
-  // sum, or the question comes. The second half of a double-click must not press that. `detail` counts
+  // sum, or the question comes. The second half of a double-click must do nothing there. `detail` counts
   // the clicks that follow each other quickly in one place.
   let clickedInHistory: HTMLButtonElement | null = null;
+  const isSecondHalf = (event: MouseEvent) =>
+    event.detail > 1 && clickedInHistory !== null && buttonAt(event) !== clickedInHistory;
+
+  /** A mouse click must not leave a button selected, or Enter would press it again instead of =. */
+  function onmousedown(event: MouseEvent) {
+    if (buttonAt(event) || isSecondHalf(event)) event.preventDefault();
+  }
 
   function onclickcapture(event: MouseEvent) {
-    const clicked = buttonAt(event);
-    if (event.detail > 1 && clickedInHistory && clicked !== clickedInHistory) {
+    if (isSecondHalf(event)) {
       event.stopPropagation();
       return;
     }
+    const clicked = buttonAt(event);
     clickedInHistory = clicked?.closest('.history') ? clicked : null;
   }
 
@@ -96,16 +103,16 @@
   }
 
   function onkey(event: KeyboardEvent) {
-    // Answers the question with no, instead of clearing the sum.
-    if (event.key === 'Escape' && isAsking) {
-      if (event.type === 'keydown') keepHistory();
-      return;
-    }
     // These keys are for the characters that are still being put together. Safari marks the last one
     // only with this number. Keys for accents can have it too, and those do count. For a typed character
     // the number means something else: there, 229 is the letter å.
     const isLastOne = event.type === 'keydown' && event.keyCode === 229 && event.key !== 'Dead';
     if (event.isComposing || isLastOne) return;
+    // Answers the question with no, instead of clearing the sum.
+    if (event.key === 'Escape' && isAsking) {
+      keepHistory();
+      return;
+    }
     // Ctrl and A finds nothing to select in the field. Without it, the browser selects the whole page.
     // 65 is the A, also with Caps Lock on or with another alphabet.
     if ((event.ctrlKey || event.metaKey) && event.keyCode === 65) field.blur();
@@ -171,25 +178,27 @@
 
   /** Shows what is stored, after clearing here or after a change in another tootee window. */
   function showHistory(next: typeof history) {
-    const isCleared = history.past.length > 0 && next.past.length === 0;
+    const wasCleared = isCleared(history.past, next.past);
     history = next;
-    if (!isCleared) return;
+    if (!wasCleared) return;
     isAsking = false;
     // A finished sum on the screen is part of the history. An unfinished one is not, and stays.
     if (now.answer !== undefined) now = START;
-  }
-
-  function clearAll() {
-    showHistory(clearHistory());
+    // The button that the keyboard was on may be gone.
     listen();
   }
 
-  // The browser reports every change that another tootee window makes. Clearing a long history gives
-  // one report for each sum, so this waits until they stop coming.
-  let reload: ReturnType<typeof setTimeout>;
+  const clearAll = () => showHistory(clearHistory());
+
+  // The browser reports every change that another window makes. Clearing a long history gives one report
+  // for each sum, so this waits a moment and then looks once. It must not start waiting again at each
+  // report: a page that saves something all the time would then hold it up for ever.
+  let reload: ReturnType<typeof setTimeout> | undefined;
   function onstorage() {
-    clearTimeout(reload);
-    reload = setTimeout(() => showHistory(loadHistory(history)), 50);
+    reload ??= setTimeout(() => {
+      reload = undefined;
+      showHistory(loadHistory(history));
+    }, 50);
   }
 
   /** Going back to a page the browser had put aside: it was not told what changed since. */
@@ -220,6 +229,7 @@
   onkeypress={onkey}
   oncopy={() => setTimeout(listen)}
   {onpaste}
+  {onmousedown}
   {onclickcapture}
   {onclick}
   {onpointercancel}
@@ -248,12 +258,10 @@
     </div>
     <div class="buttons">
       {#each KEYS as key (key)}
-        <!-- A mouse click must not leave the button selected, or Enter would press it again. -->
         <button
           type="button"
           class={{ wide: key === 'C' || key === '0' }}
           aria-label={NAMES[key]}
-          onmousedown={(event) => event.preventDefault()}
           ontouchstart={(event) => ontouch(event, key)}
           ontouchend={(event) => onlift(event, key)}
           onclick={() => use(key)}
@@ -287,10 +295,12 @@
       <p role="status">
         {#if history.past.length === 0}No past sums.{/if}
         {#if !history.isKept}
-          This browser could not keep every sum. Some will be gone when you close tootee.
+          This browser is not saving every sum. What is not saved will be gone when you close
+          tootee.
         {/if}
       </p>
-      <ol>
+      <!-- The role seems double, but Safari forgets that this is a list when it has no numbers. -->
+      <ol role="list">
         {#each history.past as entry (entry.id)}
           <li>
             <button type="button" onclick={() => pick(entry)}>
@@ -370,8 +380,17 @@
     overflow-y: auto;
   }
 
+  /* "Yes" is at the other end, or below, where "Clear history" never was. The second of two quick taps
+     must not hit it, and not every phone says that a tap is the second one. */
   .clear {
+    display: flex;
+    flex-wrap: wrap;
+    place-content: start space-between;
     min-height: 5rem;
+  }
+
+  #question {
+    flex-basis: 100%;
   }
 
   .past {
@@ -395,6 +414,8 @@
     width: 100%;
     text-align: start;
     overflow-wrap: anywhere;
+    /* Shows where the keyboard is. Outside the button it could be cut off. */
+    outline-offset: -3px;
   }
 
   /* A long sum ends in … after two lines. The whole answer always shows. */

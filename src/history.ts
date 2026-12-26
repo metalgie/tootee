@@ -23,6 +23,9 @@ export type History = { past: PastSum[]; isKept: boolean };
 
 export const NOTHING_YET: History = { past: [], isKept: true };
 
+/** How the `id` of a sum starts that could not be saved, so that only this window has it. */
+const UNSAVED = 'not saved:';
+
 // Asking for the storage can itself fail when a person has blocked it. So it is passed in as
 // something to call, and called only inside `try`.
 const browserStorage = (): Storage => localStorage;
@@ -49,8 +52,18 @@ const sumsIn = (storage: Storage) =>
     .sort((a, b) => b.number - a.number || (a.name < b.name ? 1 : -1));
 
 /**
+ * Whether the history was cleared between `before` and `after`: nothing from before is left. An empty
+ * `after` is no proof of that, because new sums may have followed.
+ */
+export function isCleared(before: PastSum[], after: PastSum[]): boolean {
+  const left = new Set(after.map(({ id }) => id));
+  return before.length > 0 && !before.some(({ id }) => left.has(id));
+}
+
+/**
  * Reads the history from the device. `before` is what this window had: it saves working the same
- * answers out again, and it is what is left if the storage is blocked.
+ * answers out again, and it is what is left if the storage is blocked. Sums of this window that could
+ * not be saved stay, unless the history was cleared.
  *
  * Only the sums are stored. The answers are worked out again, so damaged data can never show a wrong
  * one. What has no answer is left out, but stays stored: a newer version may be able to read it.
@@ -59,14 +72,17 @@ export function loadHistory(before = NOTHING_YET, getStorage = browserStorage): 
   try {
     const storage = getStorage();
     const known = new Map(before.past.map((entry) => [entry.id, entry]));
-    const past = sumsIn(storage).flatMap(({ name }) => {
+    const stored = sumsIn(storage).flatMap(({ name }) => {
       const sum = storage.getItem(name) ?? '';
       const same = known.get(name);
       if (same?.sum === sum) return [same];
       const outcome = calculate(sum);
       return 'answer' in outcome ? [{ id: name, sum, answer: outcome.answer }] : [];
     });
-    return { past, isKept: true };
+    const isUnsaved = ({ id }: PastSum) => id.startsWith(UNSAVED);
+    const wasSaved = before.past.filter((entry) => !isUnsaved(entry));
+    const unsaved = isCleared(wasSaved, stored) ? [] : before.past.filter(isUnsaved);
+    return { past: [...unsaved, ...stored], isKept: unsaved.length === 0 };
   } catch {
     return { past: before.past, isKept: false };
   }
@@ -79,7 +95,7 @@ export function addSum(
   getStorage = browserStorage,
 ): History {
   const random = Math.random().toString(36).slice(2);
-  let id = `not saved:${random}`;
+  let id = UNSAVED + random;
   let { isKept } = before;
   try {
     const storage = getStorage();
@@ -103,7 +119,7 @@ export function clearHistory(getStorage = browserStorage): History {
       if (name === OLD_NAME || name.startsWith(PREFIX)) storage.removeItem(name);
     }
   } catch {
-    // Blocked, so nothing is stored either.
+    // Blocked. Then this window never showed what may be stored, only its own sums, and those go.
   }
   return loadHistory(NOTHING_YET, getStorage);
 }

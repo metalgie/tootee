@@ -1,7 +1,7 @@
 // The list of past sums, in a real browser: seeing them, using them again, and clearing them.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { MOST_SUMS } from '../src/history';
-import { answer, button, click, placesOfButtons, sum } from './page';
+import { answer, button, click, placesOf, placesOfButtons, sum } from './page';
 
 const history = (page: Page) => page.getByRole('region', { name: 'History' });
 const entries = (page: Page) => history(page).getByRole('listitem');
@@ -12,6 +12,26 @@ const yes = (page: Page) => page.getByRole('button', { name: 'Yes, clear it' });
 const keep = (page: Page) => page.getByRole('button', { name: 'Keep it' });
 const isEmpty = (page: Page) =>
   expect(history(page).getByRole('status')).toHaveText('No past sums.');
+
+async function boxOf(place: Locator) {
+  const box = await place.boundingBox();
+  if (!box) throw new Error('it is not on the page');
+  return box;
+}
+
+/** Fills up the place that all pages on this address share. */
+const fillUp = (page: Page) =>
+  page.evaluate(() => {
+    for (let size = 2 ** 22; size >= 1; size /= 2) {
+      try {
+        for (let count = 0; ; count++) {
+          localStorage.setItem(`filler ${size} ${count}`, 'x'.repeat(size));
+        }
+      } catch {
+        // Full for this size. The next one is smaller.
+      }
+    }
+  });
 
 /** Puts sums on the device before the page opens, as if they had been finished there. */
 const fill = (page: Page, sums: string[]) =>
@@ -140,6 +160,25 @@ test('a double-click clears nothing', async ({ page }) => {
   await isEmpty(page);
 });
 
+test('after a double-click or half a click on the wrong button, Enter clears nothing', async ({
+  page,
+}) => {
+  await click(page, '1+1=');
+  // Near the end of "Clear history", where "Yes, clear it" could come to be.
+  const at = await boxOf(clear(page));
+  await page.mouse.dblclick(at.x + at.width - 8, at.y + at.height - 6);
+  await expect(keep(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(entries(page)).toHaveCount(1);
+
+  // Someone presses "Yes", changes their mind, and lets go outside the window.
+  await clear(page).click();
+  await yes(page).dispatchEvent('mousedown');
+  await yes(page).hover();
+  await page.mouse.down();
+  await expect(keep(page)).toBeFocused();
+});
+
 test('a double-click on a past sum presses no button that comes under the mouse', async ({
   page,
 }) => {
@@ -178,6 +217,9 @@ test('all of it works with the keyboard alone', async ({ page }) => {
   await expect(sum(page)).toHaveText('1+1');
 
   await page.keyboard.press('Enter');
+  // Here Escape only cancels a character that is being put together, as in Japanese.
+  await page.locator('input').dispatchEvent('keydown', { key: 'Escape', isComposing: true });
+  await expect(keep(page)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(yes(page)).toBeFocused();
   await page.keyboard.press('Enter');
@@ -236,8 +278,14 @@ for (const { width, letters } of [
     expect(atFirst).toHaveLength(18);
     await click(page, '1+1=');
     expect(await placesOfButtons(page)).toEqual(atFirst);
+    const [before] = await placesOf(clear(page));
     await clear(page).click();
     expect(await placesOfButtons(page)).toEqual(atFirst);
+    // "Yes" must not come where "Clear history" was. Some phones do not say that a tap is the second.
+    const [after] = await placesOf(yes(page));
+    if (!before || !after) throw new Error('a button is missing');
+    const isBeside = after.x >= before.x + before.width || after.y >= before.y + before.height;
+    expect(isBeside).toBe(true);
 
     // Many sums, and the longest there are.
     await fill(page, [...Array(50).fill('9'.repeat(998) + '÷7'), '0.' + '7'.repeat(30)]);
@@ -262,22 +310,85 @@ test('one damaged entry does not cost the others', async ({ page }) => {
 });
 
 test('if the browser cannot keep the sums, tootee says so', async ({ page }) => {
-  await expect(history(page)).not.toContainText('could not');
-  // Fills up the place that all pages on this address share.
-  await page.evaluate(() => {
-    for (let size = 2 ** 22; size >= 1; size /= 2) {
-      try {
-        for (let count = 0; ; count++) {
-          localStorage.setItem(`filler ${size} ${count}`, 'x'.repeat(size));
-        }
-      } catch {
-        // Full for this size. The next one is smaller.
-      }
-    }
+  await expect(history(page)).not.toContainText('not saving');
+  await fillUp(page);
+  await click(page, '1+1=C2+2=');
+  const list = ['2+2 = 4', '1+1 = 2'];
+  await expect(entries(page)).toHaveText(list);
+  await expect(history(page)).toContainText('is not saving every sum');
+
+  // Another page on this address changes something. The sums stay, as the message promises.
+  const other = await page.context().newPage();
+  await other.goto('./');
+  await other.evaluate(() => localStorage.removeItem('filler 4194304 0'));
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 200)));
+  await expect(entries(page)).toHaveText(list);
+  await expect(sum(page)).toHaveText('2+2');
+  await expect(history(page)).toContainText('is not saving every sum');
+});
+
+test('with blocked storage the sums are listed until tootee closes, and it says so', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
   });
+  await page.reload();
+  await expect(history(page)).toContainText('is not saving every sum');
   await click(page, '1+1=C2+2=');
   await expect(entries(page)).toHaveText(['2+2 = 4', '1+1 = 2']);
-  await expect(history(page)).toContainText('could not keep every sum');
+  await clear(page).click();
+  await yes(page).click();
+  await expect(entries(page)).toHaveCount(0);
+  await expect(sum(page)).toBeEmpty();
+});
+
+test('another window that looks late still notices that the history was cleared', async ({
+  page,
+  context,
+}) => {
+  // Browsers slow down windows that are out of sight. By the time this one looks, there is a new sum.
+  await click(page, '1+1=');
+  await clear(page).click();
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('tootee:sum:1:other', '7+1');
+  });
+  await expect(entries(page)).toHaveText(['7+1 = 8']);
+  await expect(sum(page)).toBeEmpty();
+  await expect(yes(page)).toHaveCount(0);
+});
+
+test('a page that saves something all the time does not hold up the list', async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.evaluate(() => {
+    localStorage.setItem('tootee:sum:1:other', '5+5');
+    setInterval(() => localStorage.setItem('another-page', String(Math.random())), 10);
+  });
+  await expect(entries(page)).toHaveText(['5+5 = 10'], { timeout: 2000 });
+});
+
+test('going back to a page that the browser had put aside shows the history as it is now', async ({
+  page,
+}) => {
+  await click(page, '1+1=');
+  // The browser under test never puts a page aside, so this tells the page that it did.
+  await page.evaluate(() => {
+    localStorage.clear();
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  await isEmpty(page);
+  await expect(sum(page)).toBeEmpty();
 });
 
 test('a full history of the longest sums opens quickly, and typing stays instant', async ({

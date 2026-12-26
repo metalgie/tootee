@@ -49,8 +49,8 @@ A key press took at most 6 ms in all of these.
 What people see:
 
 - **Clearing asks once,** instead of offering an undo afterwards. Someone who clears wants the sums gone,
-  and an undo would have to keep them for a while. The keyboard starts on "Keep it", and the second half
-  of a double-click does not count.
+  and an undo would have to keep them for a while. The keyboard starts on "Keep it", the second half of a
+  double-click does not count, and "Yes" is not where "Clear history" was.
 - **Clearing also takes a finished sum off the screen,** in every window, because it is part of the
   history. An unfinished one stays.
 - **Picking a past sum shows it as if it was just finished.** Everything then works as it always does
@@ -60,6 +60,10 @@ What people see:
 ## Consequences
 
 - If the browser cannot save, the sums stay on the screen until tootee closes, and a message says so.
+- A window finds out about a clear by seeing that none of its earlier sums are left. That works however
+  late it looks, because the random part makes every new name different.
+- Safari deletes what a page has stored after seven days of browsing without visiting that page, unless
+  it is installed. Look at this again when tootee comes to Mac and iPhone.
 - After 1000 sums, the oldest goes when a new one comes. The number is `MOST_SUMS` in `src/history.ts`.
 - If the math ever reads a sum differently than today, old entries get other answers. Then the value
   needs a mark that says which rules it was typed under.

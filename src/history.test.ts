@@ -1,7 +1,15 @@
 // Saved data can be missing, damaged, blocked or full. None of that may stop the page from opening,
 // cost another sum, or show a wrong answer.
 import { describe, expect, test } from 'vitest';
-import { addSum, clearHistory, loadHistory, MOST_SUMS, NOTHING_YET, type History } from './history';
+import {
+  addSum,
+  clearHistory,
+  isCleared,
+  loadHistory,
+  MOST_SUMS,
+  NOTHING_YET,
+  type History,
+} from './history';
 import { calculate } from './math/calculate';
 
 /** A pretend browser storage that lives only in this test. `room` is how many characters fit. */
@@ -217,4 +225,46 @@ test('full storage is survived, and says that not everything is kept', () => {
   expect(sumsIn(history)).toEqual(['2+2', long, '1+1']);
   expect(history.isKept).toBe(false);
   expect(sumsIn(load(storage))).toEqual(['2+2', '1+1']);
+});
+
+describe('sums that could not be saved', () => {
+  const long = '1+'.repeat(100) + '1';
+
+  test('stay in their window when something else changes', () => {
+    const storage = fakeStorage({ room: 100 });
+    const history = add(storage, ['1+1', long]);
+    // Another window adds one that does fit.
+    add(storage, ['2+2']);
+    const later = load(storage, history);
+    expect(sumsIn(later)).toEqual([long, '2+2', '1+1']);
+    expect(later.isKept).toBe(false);
+    // Also when nothing at all could be saved.
+    const nothingSaved = add(fakeStorage({ room: 0 }), ['3+3']);
+    expect(load(fakeStorage(), nothingSaved)).toEqual(nothingSaved);
+  });
+
+  test('go when the history is cleared in another window', () => {
+    const storage = fakeStorage({ room: 100 });
+    const history = add(storage, ['1+1', long]);
+    clearHistory(() => storage);
+    add(storage, ['2+2']);
+    expect(load(storage, history)).toMatchObject({ past: [{ sum: '2+2' }], isKept: true });
+  });
+});
+
+test('a clear is noticed, also when new sums follow it, and nothing else looks like one', () => {
+  const storage = fakeStorage();
+  const before = add(storage, ['1+1', '2+2']);
+  const since = () => isCleared(before.past, load(storage).past);
+  expect(since()).toBe(false);
+  add(storage, ['3+3']);
+  expect(since()).toBe(false);
+  // The oldest one is dropped at the limit.
+  storage.removeItem(before.past[1]?.id ?? '');
+  expect(since()).toBe(false);
+  clearHistory(() => storage);
+  expect(since()).toBe(true);
+  add(storage, ['1+1', '2+2']);
+  expect(since()).toBe(true);
+  expect(isCleared([], load(storage).past)).toBe(false);
 });
