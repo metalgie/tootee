@@ -7,8 +7,9 @@ How a change gets into tootee. Anyone may suggest one; only the maintainer's sid
 1. Pick an issue from the board's Next column. If there is none, write the issue first.
 2. Branch from `main`: `feat/<slug>`, `fix/<slug>`, `docs/<slug>` or `chore/<slug>`.
 3. Write a test that fails, then the change that makes it pass.
-4. Run what GitHub runs: `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`
-   and `npm run build`. `npm run format` fixes the formatting.
+4. Run what GitHub runs: `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`,
+   `npm run build` and `npm run test:browser`. `npm run format` fixes the formatting. The browser
+   tests need a browser of their own: get it once with `npx playwright install chromium`.
 5. Commit with `git commit -s`. The `-s` signs it off: you confirm you may share the code under
    the MIT licence, as the [Developer Certificate of Origin](https://developercertificate.org)
    describes.
