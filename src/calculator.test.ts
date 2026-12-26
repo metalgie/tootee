@@ -1,7 +1,7 @@
 // What each key press does, tested without a page.
 import { expect, test } from 'vitest';
 import { calculate } from './math/calculate';
-import { keyFor, press, START, type Calculator } from './calculator';
+import { keyFor, KEYS, press, START, type Calculator } from './calculator';
 
 const pressAll = (keys: string, from: Calculator = START) =>
   [...keys].reduce((now, key) => press(now, key), from);
@@ -22,6 +22,37 @@ test('an unfinished sum is kept, with a message, and can be carried on', () => {
   const stuck = pressAll('1+=');
   expect(stuck).toEqual({ sum: '1+', problem: expect.any(String) });
   expect(pressAll('2=', stuck)).toEqual({ sum: '1+2', answer: '3' });
+});
+
+test('there is a button for every sign, and the math reads each of them', () => {
+  for (const [sign, answer] of [
+    ['+', '8'],
+    ['−', '4'],
+    ['×', '12'],
+    ['÷', '3'],
+  ] as const) {
+    expect(KEYS).toContain(sign);
+    expect(pressAll(`6${sign}2=`)).toEqual({ sum: `6${sign}2`, answer });
+  }
+});
+
+// Every calculator does this. Starting a new sum instead would answer 1+1= −3= with -3.
+test('a sign after an answer carries on from that answer', () => {
+  expect(pressAll('1+1=−3=')).toEqual({ sum: '2−3', answer: '−1' });
+  expect(pressAll('2-5=×2=')).toEqual({ sum: '−3×2', answer: '−6' });
+  expect(pressAll('1+1=*4=')).toEqual({ sum: '2*4', answer: '8' });
+  expect(pressAll('1+1= - 3=')).toEqual({ sum: '2- 3', answer: '−1' });
+});
+
+test('a rounded answer is never carried on as if it were exact', () => {
+  // 0.333333333333333×3 is not 1.
+  const stuck = pressAll('1÷3=×3=');
+  expect(stuck).toEqual({
+    sum: '≈0.333333333333333×3',
+    problem: expect.stringContaining('rounded'),
+  });
+  // 1×10⁴⁰ is exact, but it is not something that can be typed.
+  expect(pressAll(`1${'0'.repeat(40)}=+1=`)).toHaveProperty('problem');
 });
 
 test('C clears everything', () => {
@@ -63,7 +94,7 @@ const type = (text: string) =>
   }, START);
 
 // Dropping a key joins the digits around it: 1,5+2,5 would become 15+25 and be answered with 40.
-test.each(['1,5+2,5', '1,000+1', '1 2+3', '1+5-3', '2*3+1', '2x3+1', '6/2+1', '2^3+1', '50%+1'])(
+test.each(['1,5+2,5', '1,000+1', '1 2+3', '2x3+1', '2^3+1', '50%+1', '2(3+1)'])(
   'typing %s is refused, never turned into another sum',
   (typed) => {
     expect(type(typed + '=')).toEqual({ sum: typed, problem: expect.any(String) });
@@ -79,6 +110,14 @@ test('an accent key, which hides what it types, is refused too', () => {
 test('a typed character that the browser cannot name is refused, never dropped', () => {
   for (const unknown of ['', 'Unidentified']) {
     expect(keyFor(key(unknown, { type: 'keypress' }))).toBe('?');
+  }
+});
+
+test('a character that JavaScript counts as two, or a key that types two, is not dropped', () => {
+  // Lost, 2😀3 would be answered as 23.
+  for (const typed of ['😀', '𝟙', 'لا']) {
+    expect(keyFor(key(typed, { type: 'keypress' })), typed).toBe(typed);
+    expect(calculate(`2${typed}3`)).toHaveProperty('problem');
   }
 });
 

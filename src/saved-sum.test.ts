@@ -22,6 +22,17 @@ test('a saved sum comes back with its answer', () => {
   expect(loadSum(() => storage)).toEqual({ sum: '0.1+0.2', answer: '0.3' });
 });
 
+// Every sum an earlier version could save: two numbers with a + between them.
+test.each([
+  ['0.1+0.2', '0.3'],
+  [' 007 + .5 ', '7.5'],
+  ['9'.repeat(998) + '+1', '1×10⁹⁹⁸'],
+])('a sum saved by an earlier version still opens (case %#)', (sum, answer) => {
+  const storage = fakeStorage();
+  storage.setItem('tootee:last-sum', sum);
+  expect(loadSum(() => storage)).toEqual({ sum, answer });
+});
+
 test('nothing saved gives nothing back', () => {
   const storage = fakeStorage();
   expect(loadSum(() => storage)).toBeUndefined();
