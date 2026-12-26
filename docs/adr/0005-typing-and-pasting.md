@@ -28,10 +28,11 @@ Pasting:
 - **Pasted text is read.** Ignoring it would be safest, but then people would type long numbers by
   hand, and make mistakes there.
 - **It is refused if something can have got lost:** when the looks change inside it or a picture comes
-  with it, which the clipboard tells as HTML or RTF, or when it has several lines or cells. That also
-  refuses harmless text, such as a sum with one bold number. Typing it costs a moment, and a wrong
-  answer costs more. What was refused leaves a … in the sum, which the math cannot read, so nothing
-  can be answered by accident.
+  with it, which the clipboard tells as HTML or RTF, or when it has several lines or cells. tootee has
+  a list of what may stand around a text, and refuses anything else, because a list of what may not
+  would never be complete. That also refuses harmless text, such as a sum with one bold number. Typing
+  it costs a moment, and a wrong answer costs more. What was refused leaves a … in the sum, which the
+  math cannot read, so nothing can be answered by accident.
 - **It never makes one number out of two.** 12 and a pasted 10+2 stay apart, and the math says that a
   sign is missing.
 - **It is never worked out by itself,** also when it ends in =. The person sees first what was read.

@@ -105,6 +105,11 @@ describe('text whose looks change halfway', () => {
       '10-3',
       '<!--StartFragment-->10<!--StartFragment--><sup>-3</sup>',
     ],
+    ['small, before such a mark', '10-3', '10<small>-</small><!--StartFragment-->3'],
+    ['an icon in a span', '5+2', '<p><span class="icon-minus"><!-- --></span>5+2</p>'],
+    ['something unknown', '5+2', '<p><my-minus size="9"/>5+2</p>'],
+    ['something to fill in', '5+2', '5+2<input value="3">'],
+    ['crossed out as a whole', '20', '<del>20</del>'],
   ])('is refused: %s', (_, text, html) => {
     const pasted = paste(pressAll('5×'), text, html);
     expect(pasted).toEqual({ sum: '5×…', problem: expect.stringContaining('looks different') });
@@ -129,6 +134,15 @@ describe('text whose looks change halfway', () => {
       '<html><head><!--[if gte mso 9]><xml><w:View>Normal</w:View><w:Zoom>0</w:Zoom></xml><![endif]-->' +
         '<style>p {margin:0}</style></head><body lang=EN-US><!--StartFragment-->\n<p class=MsoNormal>' +
         '<span lang=EN-US>1234.56<o:p></o:p></span></p>\n<!--EndFragment--></body></html>',
+    ],
+    [
+      'Google Sheets',
+      '<meta charset="utf-8"><google-sheets-html-origin><style><!--td {top:1px;}br {top:1px;}--></style>' +
+        '<table><colgroup><col width="100"/></colgroup><tbody><tr><td>1234.56</td><td></td></tr></tbody></table>',
+    ],
+    [
+      'Google Docs',
+      '<meta charset="utf-8"><b id="docs-internal-guid-1"><span style="top:1px">1234.56</span></b>',
     ],
     [
       'Excel in the browser',

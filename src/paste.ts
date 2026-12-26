@@ -7,23 +7,27 @@ import { MAX_SUM_LENGTH } from './math/calculate';
 const LEFT_OUT = '…';
 
 /**
+ * What may stand around a copied text: the page, tables, paragraphs, and ordinary ways of writing.
+ * A picture or anything unknown is not in this list on purpose, because it may show a sign.
+ */
+const WRAPPING =
+  /<\/?(html|body|meta|link|table|thead|tbody|tfoot|tr|td|th|col|colgroup|p|div|h[1-6]|ul|ol|li|dl|dt|dd|br|span|b|strong|i|em|u|a|font|code|pre|label|output|o:p|google-sheets-html-origin)(?=[\s/>])[^<>]*>/gi;
+
+/**
  * Whether the looks change somewhere inside a copied text. `html` is the text with its looks.
  *
  * Plain text does not tell: 2³ can arrive as 23, a price of 12 with small cents behind it as 1299, and
  * a sign that is a picture not at all. In text that is all in one piece, nothing of that can hide.
  */
 function looksChange(html: string): boolean {
-  const copied = html
-    // Programs such as Word put a whole page around the text, and mark where the text starts. Only the
-    // first mark counts: the text itself can hold more of them.
-    .replace(/^.*?<!--StartFragment-->/s, '')
-    // The rules for the looks are not text.
-    .replace(/<style\b.*?<\/style>/gis, '');
-  // Pictures count at the edge too: −5 with a picture of a minus arrives as 5. Many pages draw their
-  // icons with an empty <i></i>.
-  if (/<(img|svg|canvas|object|video|input)\b|<i\b[^<>]*>\s*<\/i>/i.test(copied)) return true;
-  // One or more tags, such as <b>, with something to read on both sides.
-  return /[^\s<>]\s*(<[^<>]*>\s*)+[^\s<]/.test(copied);
+  // None of this is shown: the title and settings of the page, rules for the looks, and remarks.
+  const copied = html.replace(/<(head|style)\b.*?<\/\1>|<!--.*?-->|<![^<>]*>/gis, '');
+  // Many pages draw icons with something empty: −5 can be <i class="minus"></i>5, and arrives as 5.
+  // Empty table cells and paragraphs are common, and show nothing.
+  if (/<(?!t[dh]\b|p\b)(\w+)\b[^<>]*>\s*<\/\1>/i.test(copied)) return true;
+  // Without the wrapping, one piece of text must be left. A | stands where something was.
+  const pieces = copied.replace(WRAPPING, '|').split('|');
+  return pieces.filter((piece) => piece.trim() !== '').length > 1 || /[<>]/.test(pieces.join(''));
 }
 
 /**
