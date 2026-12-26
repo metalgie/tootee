@@ -1,4 +1,4 @@
-# 3. Answers are shown exactly up to 30 digits, and otherwise rounded to 15 and marked ≈
+# 3. Answers are shown exactly up to 30 digits, and rounded ones have 15 and are marked ≈
 
 **Date:** 2026-12-27. **Status:** accepted.
 

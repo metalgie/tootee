@@ -39,6 +39,18 @@ test('the signs on the keyboard work, and an answer that never ends says so', as
   await expect(answer(page)).toHaveText('≈−4.33333333333333');
 });
 
+test('typing / is for dividing, so the browser may not use it too', async ({ page }) => {
+  // Firefox opens a search bar on /, and the rest of the sum would end up in there. The test browser
+  // has no such bar, so this checks that the page tells the browser that the key is taken.
+  await page.evaluate(() => {
+    window.addEventListener('keypress', (event) => {
+      document.body.dataset.taken = `${event.key} ${event.defaultPrevented}`;
+    });
+  });
+  await page.keyboard.type('6/');
+  await expect(page.locator('body')).toHaveAttribute('data-taken', '/ true');
+});
+
 test('dividing by zero gets a message, not an answer', async ({ page }) => {
   await click(page, '5÷0=');
   await expect(page.getByRole('alert')).toContainText('by zero');

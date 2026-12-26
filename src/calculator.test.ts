@@ -51,6 +51,9 @@ test('a rounded answer is never carried on as if it were exact', () => {
     sum: '≈0.333333333333333×3',
     problem: expect.stringContaining('rounded'),
   });
+  // What the message says to do must work.
+  expect(stuck.problem).toContain('Press C');
+  expect(pressAll('C1÷3×3=', stuck)).toEqual({ sum: '1÷3×3', answer: '1' });
   // 1×10⁴⁰ is exact, but it is not something that can be typed.
   expect(pressAll(`1${'0'.repeat(40)}=+1=`)).toHaveProperty('problem');
 });
@@ -115,7 +118,7 @@ test('a typed character that the browser cannot name is refused, never dropped',
 
 test('a character that JavaScript counts as two, or a key that types two, is not dropped', () => {
   // Lost, 2😀3 would be answered as 23.
-  for (const typed of ['😀', '𝟙', 'لا']) {
+  for (const typed of ['😀', '𝟙', 'لا', 'Lj']) {
     expect(keyFor(key(typed, { type: 'keypress' })), typed).toBe(typed);
     expect(calculate(`2${typed}3`)).toHaveProperty('problem');
   }
@@ -124,7 +127,9 @@ test('a character that JavaScript counts as two, or a key that types two, is not
 test('one key press is never counted twice', () => {
   // Browsers report 1 as a keydown and a keypress, and most do the same for Enter.
   expect(keyFor(key('1', { type: 'keydown' }))).toBeUndefined();
-  expect(keyFor(key('Enter', { type: 'keypress' }))).toBeUndefined();
+  for (const named of ['Enter', 'Escape', 'Backspace', 'Tab']) {
+    expect(keyFor(key(named, { type: 'keypress' })), named).toBeUndefined();
+  }
 });
 
 test('spaces around the numbers are fine', () => {
@@ -149,6 +154,8 @@ test('Backspace takes away the last character, also after an answer or a problem
   expect(back(type('0.1+0.3='))).toEqual({ sum: '0.1+0.' });
   expect(back(type('1-='))).toEqual({ sum: '1' });
   expect(back(START)).toEqual({ sum: '' });
+  // JavaScript counts 😀 as two characters. Half of one must not stay behind.
+  expect(back(pressAll('2😀'))).toEqual({ sum: '2' });
 });
 
 test('other keys and browser shortcuts such as Ctrl and + are left alone', () => {

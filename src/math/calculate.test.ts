@@ -179,6 +179,7 @@ describe('refuses what is unclear, and says why in plain words', () => {
     ['0x1+1', '"x"'],
     ['2x3', '"x"'],
     ['2^3', '"^"'],
+    ['5²', '"²"'], // ² has its own key on French keyboards
     ['50%', '"%"'],
     ['(1+2)×3', '"("'],
     ['٣+1', '"٣"'],
@@ -202,10 +203,15 @@ describe('the longest sum allowed', () => {
     (piece) => {
       const count = Math.floor((MAX_SUM_LENGTH - 1) / piece.length);
       const sum = piece.repeat(count) + '7';
-      const start = performance.now();
       expect(calculate(sum)).toHaveProperty('answer');
-      // It takes about a millisecond. The limit is loose so that a busy computer cannot fail it.
-      expect(performance.now() - start).toBeLessThan(50);
+      // It takes less than a millisecond. The computer may be busy with something else for a moment,
+      // so the fastest of a few tries counts.
+      const tries = [1, 2, 3, 4, 5].map(() => {
+        const start = performance.now();
+        calculate(sum);
+        return performance.now() - start;
+      });
+      expect(Math.min(...tries)).toBeLessThan(50);
     },
   );
 });

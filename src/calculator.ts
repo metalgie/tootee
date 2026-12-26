@@ -14,7 +14,8 @@ export function press(now: Calculator, key: string): Calculator {
   if (key === 'C') return START;
   if (key === '=') return { sum: now.sum, ...calculate(now.sum) };
   // After an answer this goes back into the same sum, so a mistake seen late can still be fixed.
-  if (key === 'Backspace') return { sum: now.sum.slice(0, -1) };
+  // Cut into whole characters first, because JavaScript counts some, such as 😀, as two.
+  if (key === 'Backspace') return { sum: [...now.sum].slice(0, -1).join('') };
   // After a problem the person carries on with the same sum.
   if (now.answer === undefined) return { sum: now.sum + key };
   // After an answer, a space says nothing yet: a sign or a number may follow.
@@ -23,6 +24,9 @@ export function press(now: Calculator, key: string): Calculator {
   // rounded answer keeps its ≈, which the math refuses: carrying on with it could give a wrong one.
   return { sum: (isSign(key) ? now.answer : '') + key };
 }
+
+/** Keys that type nothing, but that some browsers report as typed anyway. */
+const NOT_TYPED = ['Enter', 'Escape', 'Backspace', 'Tab', 'Delete'];
 
 type KeyPress = Pick<KeyboardEvent, 'type' | 'key' | 'code' | 'ctrlKey' | 'altKey' | 'metaKey'>;
 
@@ -50,8 +54,7 @@ export function keyFor(event: KeyPress): string | undefined {
     if (key === '' || key === 'Unidentified') return '?';
     // Every other character goes into the sum, even one tootee cannot read. Leaving it out would
     // join the digits around it: 1,5+2,5 would become 15+25. This way the math refuses it instead.
-    // Only the names of keys that type nothing, such as Enter, are left out.
-    return /^[A-Z][a-z]/.test(key) ? undefined : key;
+    return NOT_TYPED.includes(key) ? undefined : key;
   }
 
   // An accent key, such as ^ on many keyboards. The browser does not say which one it is.

@@ -5,8 +5,8 @@
 // does not work out what the answer should look like, but tests whether the one shown is true.
 //
 // When a check fails, fast-check prints a `seed` and a `path`. To get the same sums again, give
-// both to `assert`: fc.assert(..., { seed: 123, path: '4:5' }). Always `await` it: without that, a test
-// ends before its result is known, and passes.
+// both to `assert`: fc.assert(..., { seed: 123, path: '4:5' }).
+// Always `await` it. Without that, a test ends before its result is known, and passes.
 import * as fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { calculate } from './calculate';
@@ -18,10 +18,13 @@ type Part = { text: string; units: bigint; scale: bigint };
 /** Numbers with × or ÷ between them. The first `divide` says nothing: no sign comes before it. */
 type Term = { minus: boolean; factors: { divide: boolean; sign: string; part: Part }[] };
 
-/** A number of up to 12 digits, with a point anywhere, and maybe a minus. */
+/**
+ * A number of up to 12 digits, with a point anywhere, and maybe a minus. How many digits is picked
+ * first: picked evenly, nearly every number below a trillion has 11 or 12 of them.
+ */
 const part = fc
   .record({
-    digits: fc.oneof(fc.nat({ max: 20 }), fc.nat({ max: 999_999_999_999 })),
+    digits: fc.integer({ min: 1, max: 12 }).chain((length) => fc.nat({ max: 10 ** length - 1 })),
     decimals: fc.nat({ max: 12 }),
     minus: fc.constantFrom('', '', '', '-', '−'),
   })
@@ -149,10 +152,7 @@ test(`${RUNS} random amounts of cents agree with whole-number math`, async () =>
   const cents = fc.nat({ max: 1_000_000 });
   await fc.assert(
     fc.property(cents, cents, (a, b) => {
-      const tidy = (n: number) =>
-        inCents(Math.abs(n))
-          .replace(/\.?0+$/, '')
-          .replace(/^$/, '0');
+      const tidy = (n: number) => inCents(Math.abs(n)).replace(/\.?0+$/, '');
       expect(calculate(`${inCents(a)}+${inCents(b)}`)).toEqual({ answer: tidy(a + b) });
       const less = (a < b ? '−' : '') + tidy(a - b);
       expect(calculate(`${inCents(a)}-${inCents(b)}`)).toEqual({ answer: less });
@@ -171,7 +171,7 @@ test(`${RUNS} random texts are never answered unless they are really a sum`, asy
       const outcome = calculate(sum);
       // A division by zero is reported at once, whatever comes after it.
       if ('problem' in outcome && outcome.problem.includes('by zero')) {
-        expect(sum).toMatch(/[/÷]\s*[-−]?\s*[0.]+/);
+        expect(sum).toMatch(/[/÷]\s*[-−]?\s*[0.]+(?![\d.])/);
       } else {
         expect('answer' in outcome).toBe(wholeSum.test(sum));
       }

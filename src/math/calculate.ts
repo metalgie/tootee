@@ -55,11 +55,10 @@ export function calculate(sum: string): Outcome {
       continue;
     }
 
-    // What an answer looks like when it is not an ordinary number. It cannot be used exactly.
-    if (/[≈⁰¹²³⁴⁵⁶⁷⁸⁹⁻]/.test(piece)) {
+    // Only a rounded answer has this sign. Using it as if it were exact could give a wrong answer.
+    if (piece === '≈') {
       return {
-        problem:
-          'A rounded or very long answer cannot be used in a sum. Type the whole sum instead.',
+        problem: 'A rounded answer cannot be used in a sum. Press C and type the whole sum.',
       };
     }
     if (!/^[\d.]/.test(piece)) return { problem: `tootee cannot read "${piece}" in a sum.` };

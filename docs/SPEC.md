@@ -29,8 +29,9 @@ millions of people. The math runs on each person's own device, so more users nee
 
 - Adds, subtracts, multiplies and divides.
 - Handles decimals and negative numbers exactly: 0.1 + 0.2 shows 0.3.
-- Shows an answer exactly when it ends within 30 digits. Any other, such as 1 ÷ 3, is rounded to 15
-  digits and marked ≈, so that nobody takes it for exact. Why: `docs/adr/0003-showing-answers.md`.
+- Shows an answer exactly when it ends within 30 digits. Any other, such as 1 ÷ 3, is written with at
+  most 15 digits, and marked ≈ if that rounds it, so that nobody takes it for exact. Why:
+  `docs/adr/0003-showing-answers.md`.
 - Explains problems such as dividing by zero in plain words.
 - Takes input from on-screen buttons and from the keyboard.
 - Keeps a history of past sums, still there after closing, until the person clears it.

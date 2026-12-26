@@ -25,9 +25,8 @@ school math, so the code is small enough to check by eye, and no outside code to
 
 - Subtracting, multiplying and dividing are one line each to add (issue 4). Working out × before +
   is a separate job, in `calculate.ts`.
-- `toDecimalText` today handles only answers that end and are not negative, because adding can make
-  no others. Issue 4 must teach it negative numbers, and a digit limit for endless answers such as
-  1 ÷ 3, before it adds subtraction and division.
+- Dividing makes answers that never end, such as 1 ÷ 3, so writing an answer out in digits needs
+  rules of its own. `0003-showing-answers.md` has them.
 - Fractions grow with the length of the sum, so a sum has a maximum length. If long sums become
   slow, fractions can be simplified after each step.
 - Roots and powers with a fraction in them are not fractions. If they are ever wanted, revisit this.
