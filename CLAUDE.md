@@ -16,6 +16,9 @@ before what, in plain words, and comment the code generously. The owner decides,
 - `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`: exactly as CI runs them
 - `npm run test:browser`: builds the page, then tests it in a real browser, offline too. The first
   time, get the browser with `npx playwright install chromium`
+- Never start the whole Chromium or Edge with a new profile here (`channel: 'chromium'` or `'msedge'`):
+  each start counts as a wrong Windows password, which can lock the owner's account. Use
+  Playwright's default headless browser. The one test that needs the whole one runs only on GitHub
 
 ## Non-negotiable
 
