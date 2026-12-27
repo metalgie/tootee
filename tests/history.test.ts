@@ -347,6 +347,20 @@ test('answering the question moves nothing, also at the very end of the page', a
   expect(await top()).toBe(asked);
 });
 
+test('the field for typing is always in sight, so that Safari does not scroll to it', async ({
+  page,
+}) => {
+  // Safari scrolls to it after each click, also when told not to, and the whole page would jump.
+  await page.setViewportSize({ width: 390, height: 500 });
+  await click(page, '1+1=');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const isInSight = await page.locator('.field').evaluate((field) => {
+    const { top, bottom } = field.getBoundingClientRect();
+    return window.scrollY > 0 && top >= 0 && bottom <= innerHeight;
+  });
+  expect(isInSight).toBe(true);
+});
+
 test('one damaged entry does not cost the others', async ({ page }) => {
   await fill(page, ['1+1', '{"broken": 0.1+', '3+3']);
   await page.reload();

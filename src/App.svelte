@@ -559,6 +559,13 @@
     pointer-events: none;
   }
 
+  /* Always in sight, although nobody sees it. Safari scrolls to where typing goes, and the page would jump. */
+  .field {
+    position: fixed;
+    top: 0;
+    left: 0;
+  }
+
   .between {
     white-space: pre;
   }
