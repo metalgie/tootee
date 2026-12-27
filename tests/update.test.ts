@@ -113,14 +113,17 @@ async function openNew(context: BrowserContext, site: Site) {
 const lookForUpdate = (page: Page) =>
   page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready;
-    const found = await registration.update().then(
-      () => registration.installing,
-      () => null,
-    );
+    // Notices it in two ways, because an update that fails quickly is gone again after a moment.
+    let found = registration.installing;
+    registration.addEventListener('updatefound', () => (found = registration.installing), {
+      once: true,
+    });
+    await registration.update().catch(() => undefined);
+    found ??= registration.installing;
     if (!found) return registration.waiting ? 'waiting' : 'nothing new';
     await new Promise<void>((resolve) => {
-      const check = () => found.state !== 'installing' && resolve();
-      found.addEventListener('statechange', check);
+      const check = () => found?.state !== 'installing' && resolve();
+      found?.addEventListener('statechange', check);
       check();
     });
     return registration.waiting ? 'waiting' : 'failed';
