@@ -1,10 +1,10 @@
 // Installing tootee, and what it keeps on the device to open without internet.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { APP_NAME } from '../src/app-info';
-import { answer, click } from './page';
+import AxeBuilder from '@axe-core/playwright';
+import { answer, click, placesOf, placesOfButtons, sum } from './page';
 
-// The whole browser. The cut-down one that the other tests use says that anything can be installed.
-test.use({ channel: 'chromium' });
+const install = (page: Page) => page.getByRole('button', { name: 'Install tootee' });
 
 test('what it stores for offline use is small, and has no picture only installing needs', async ({
   page,
@@ -34,7 +34,8 @@ test('the browser finds nothing wrong, and offers to install it', async ({
   playwright,
   baseURL,
 }, testInfo) => {
-  // A profile of its own, on disk. Tests normally run in private windows, and those never offer this.
+  // The whole browser. The cut-down one that the other tests use says that anything can be installed.
+  // Also a profile of its own, on disk: tests run in private windows, and those never offer this.
   const context = await playwright.chromium.launchPersistentContext(
     testInfo.outputPath('profile'),
     {
@@ -58,6 +59,7 @@ test('the browser finds nothing wrong, and offers to install it', async ({
   await expect(page.locator('html')).toHaveAttribute('data-offered', 'yes');
   expect(await devtools.send('Page.getInstallabilityErrors')).toEqual({ installabilityErrors: [] });
   expect((await devtools.send('Page.getAppManifest')).errors).toEqual([]);
+  await expect(install(page)).toBeVisible();
   await context.close();
 });
 
@@ -150,4 +152,99 @@ test('with the internet off, nothing is missing, not even an icon', async ({ pag
   expect(loaded).toHaveLength(6);
   expect(loaded.every(Boolean)).toBe(true);
   expect(missing).toEqual([]);
+});
+
+test.describe('the Install button', () => {
+  /** Lets the page think that the browser offers to install it, and counts how often it asks for that. */
+  const offer = (page: Page) =>
+    page.evaluate(() => {
+      const event = new Event('beforeinstallprompt', { cancelable: true });
+      const prompt = () => {
+        document.body.dataset.asked = `${Number(document.body.dataset.asked ?? 0) + 1}`;
+        return Promise.resolve({ outcome: 'dismissed' });
+      };
+      window.dispatchEvent(Object.assign(event, { prompt }));
+    });
+
+  test('is only there while the browser offers it', async ({ page }) => {
+    await page.goto('./');
+    await expect(install(page)).toHaveCount(0);
+    await offer(page);
+    await install(page).click();
+    await expect(page.locator('body')).toHaveAttribute('data-asked', '1');
+    // An offer can be used once. If the person says no, the browser may offer it again later.
+    await expect(install(page)).toHaveCount(0);
+    await offer(page);
+    await expect(install(page)).toBeVisible();
+    // The person installed it with the browser's own button.
+    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+    await expect(install(page)).toHaveCount(0);
+  });
+
+  test('works with the keyboard, and typing goes on after it', async ({ page }) => {
+    await page.goto('./');
+    await page.keyboard.type('1+');
+    await offer(page);
+    await install(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('body')).toHaveAttribute('data-asked', '1');
+    await expect(page.locator('.field')).toBeFocused();
+    await page.keyboard.type('2=');
+    await expect(sum(page)).toHaveText('1+2');
+    await expect(answer(page)).toHaveText('3');
+  });
+
+  for (const { width, height, letters = 16 } of [
+    { width: 320, height: 568 },
+    { width: 320, height: 568, letters: 32 },
+    { width: 390, height: 844 },
+    { width: 390, height: 844, letters: 32 },
+    // The smallest window that Windows gives an installed app or a browser is about 500 wide.
+    { width: 486, height: 400 },
+    { width: 640, height: 400 },
+    { width: 1000, height: 600 },
+    { width: 1280, height: 800 },
+    { width: 1920, height: 1080 },
+  ]) {
+    test(`moves and covers nothing, screen of ${width} by ${height}, letters of ${letters}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('./');
+      await page.addStyleTag({ content: `html { font-size: ${letters}px }` });
+      const everything = () =>
+        Promise.all([placesOfButtons(page), placesOf(page.locator('h1, .dial, .sum, .history'))]);
+      const before = await everything();
+      await offer(page);
+      await expect(install(page)).toBeVisible();
+      expect(await everything()).toEqual(before);
+      const { apart, inside, target } = await install(page).evaluate((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const text = range.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        const dial = document.querySelector('.dial')?.getBoundingClientRect() ?? new DOMRect();
+        const [x, y] = [dial.x + dial.width / 2, dial.y + dial.height / 2];
+        // The dial is round, so this measures from its middle to the nearest corner of the text.
+        const gap = Math.hypot(
+          Math.max(text.left - x, 0, x - text.right),
+          Math.max(text.top - y, 0, y - text.bottom),
+        );
+        const covers = [...document.querySelectorAll('.buttons button, h1')].some((other) => {
+          const { left, right, top, bottom } = other.getBoundingClientRect();
+          return left < box.right && right > box.left && top < box.bottom && bottom > box.top;
+        });
+        return {
+          apart: gap > dial.width / 2 && !covers,
+          inside: text.left >= 0 && text.right <= innerWidth,
+          target: Math.min(box.width, box.height),
+        };
+      });
+      expect(inside).toBe(true);
+      expect(apart).toBe(true);
+      expect(target).toBeGreaterThanOrEqual(44);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map(({ id }) => id)).toEqual([]);
+    });
+  }
 });

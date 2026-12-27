@@ -5,7 +5,8 @@ appended to.
 
 ## The pieces
 
-- **`index.html`** is the empty page the browser opens. **`src/main.ts`** puts the app on it, and
+- **`index.html`** is the empty page the browser opens. It is dark from its first moment, so that nothing
+  flashes white. **`src/main.ts`** puts the app on it, and
   does nothing else.
 - **`src/App.svelte`** is what people see. It passes each click and key press on, and shows the
   result. It works nothing out itself. How the buttons look and what a screen reader calls them is
@@ -16,6 +17,8 @@ appended to.
   It also moves the hand and the buttons when a key is pressed, after the new text is there.
 - **`src/Dial.svelte`** draws the watch behind the texts. It is only a picture, and knows nothing about
   sums: `docs/adr/0007-drawing-the-watch.md`.
+- **`src/Install.svelte`** is the quiet Install button. It is there only while the browser offers
+  installing, in an empty corner, so it moves nothing.
 - **`src/fit.ts`** works out how large the texts on the dial are and where they go. It knows how wide each
   character of the font is, so another font needs new numbers there.
 - **`src/page.css`** holds what is true for the whole page: the font, the colours and the
@@ -34,11 +37,14 @@ appended to.
 - **`src/history.ts`** remembers the finished sums, and is the only code that touches the browser's
   storage. How the list looks, and the question before clearing it, are in `App.svelte`.
 - **`src/app-info.ts`** holds facts more than one place needs, such as the name.
-- **`public/`** holds files copied as they are: the font with its licence, and placeholder icons.
+- **`public/`** holds files copied as they are: the font with its licence, and the icons.
+- **`scripts/draw-icons.ts`** draws the icons, except `favicon.svg`, which is a simpler drawing for the
+  tab of a browser. Run it by hand after changing the icon.
 - **`tests/`** holds the browser tests. Tests of one file sit next to that file in `src/`.
   `src/math/random-sums.test.ts` checks thousands of random sums by a different method.
   `tests/watch.test.ts` checks the look: that every text fits and can be read, how long a key takes, and
-  the automatic accessibility check.
+  the automatic accessibility check. `tests/install.test.ts` asks the browser itself whether tootee can be
+  installed. `tests/update.test.ts` replaces an old version with a new one, also one that breaks off halfway.
 
 ## How it moves
 
@@ -53,9 +59,13 @@ happens on the person's device. There is no server of ours.
 
 ## How it works offline
 
-`vite-plugin-pwa`, set up in `vite.config.ts`, adds a service worker: a small script the browser
-keeps. On the first visit it stores a copy of every file, and later visits open that copy. A new
-version is fetched in the background and takes over once every tootee window has been closed.
+`vite-plugin-pwa`, set up in `vite.config.ts`, adds two things. The manifest is a note that tells the
+browser how to install tootee: its name, its icons and its colours. The service worker is a small script the
+browser keeps. On the first visit it stores a copy of every file that tootee needs, and later visits open
+that copy. Only the largest icons are left out, because just a browser that is installing asks for those.
+
+A new version is fetched in the background, as a whole or not at all. It takes over once every tootee window
+has been closed, so an open window never changes. Why: `docs/adr/0008-installing-and-updating.md`.
 
 ## Where data lives
 
@@ -74,4 +84,5 @@ keep every sum. Why: `docs/adr/0006-storing-the-history.md`.
   sum goes on after an answer: `docs/adr/0004-carrying-on.md`. What typing and pasting do:
   `docs/adr/0005-typing-and-pasting.md`. How the history is
   stored: `docs/adr/0006-storing-the-history.md`. How the watch is drawn:
-  `docs/adr/0007-drawing-the-watch.md`.
+  `docs/adr/0007-drawing-the-watch.md`. How it is installed and updated:
+  `docs/adr/0008-installing-and-updating.md`.
