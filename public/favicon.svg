@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
   <!--
-    The small icon: the watch with only what still shows at 16 pixels. The steel edge keeps it apart
-    from a dark taskbar, and the dial from a light one. Everything ends on whole pixels, so it is sharp.
-    scripts/draw-icons.ts makes the small pictures from this file.
+    The icon for the tab of a browser: the watch with only what still shows at 16 pixels. The steel edge
+    keeps it apart from a dark tab, and the dial from a light one. All of it ends on whole pixels, so it
+    is sharp. The larger icons come from scripts/draw-icons.ts.
   -->
   <defs>
     <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1">
