@@ -49,8 +49,38 @@
     const wasFinished = now.answer !== undefined;
     now = press(now, key);
     // Pressing = again on a finished sum does not finish it a second time.
+    const isNew = now.answer !== undefined && !wasFinished;
     if (now.answer !== undefined && !wasFinished) {
       history = addSum(history, { sum: now.sum, answer: now.answer });
+    }
+    move(key, isNew);
+  }
+
+  // How the watch answers to a key. The new text is there at once, and never waits for any of this.
+  // Each key moves the hand one mark, and an answer sends it once around as well.
+  let hand = $state.raw({ steps: 0, sweeps: 0, isSweeping: false });
+  const faces: HTMLElement[] = $state([]);
+  let answerPlace: HTMLElement;
+  const wantsCalm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function move(key: string, isNewAnswer: boolean) {
+    hand = {
+      steps: hand.steps + (isNewAnswer ? 60 : 1),
+      sweeps: hand.sweeps + (isNewAnswer ? 1 : 0),
+      isSweeping: isNewAnswer,
+    };
+    if (wantsCalm.matches) return;
+    // The matching button moves too, when the key was on the keyboard: * is on the button with ×.
+    faces[KEYS.findIndex((each) => each === showSum(key))]?.animate(
+      { scale: [0.95, 1], filter: ['brightness(1.5)', 'none'] },
+      { duration: 260, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' },
+    );
+    // A glint of light runs over the gold.
+    if (isNewAnswer) {
+      answerPlace.animate(
+        { backgroundPosition: ['130% 0, 0 0', '-30% 0, 0 0'] },
+        { duration: 1100, easing: 'ease-out' },
+      );
     }
   }
 
@@ -297,7 +327,7 @@
     oncompositionend={onfield}
   />
   <div class={['watch', { 'has-result': places.result }]} bind:this={watch}>
-    <Dial />
+    <Dial {...hand} />
     <!-- <wbr> is where a line may end. It is no character, so it is not copied along. -->
     <p
       class="sum"
@@ -322,7 +352,7 @@
       style:--middle={places.result?.middle}
     >
       <span class="label">Answer:</span>
-      <output data-testid="answer">
+      <output data-testid="answer" bind:this={answerPlace}>
         {#each partsOfAnswer(now.answer ?? '') as part, index (index)}{#if index > 0}<wbr
             />{/if}{part}{/each}
       </output>
@@ -341,7 +371,7 @@
   </div>
 
   <div class="buttons">
-    {#each KEYS as key (key)}
+    {#each KEYS as key, index (key)}
       <button
         type="button"
         class={{
@@ -354,7 +384,8 @@
         ontouchend={(event) => onlift(event, key)}
         onclick={() => use(key)}
       >
-        <span class="face">
+        <!-- Only this inner part ever moves. The button around it, which takes the click, stays. -->
+        <span class="face" bind:this={faces[index]}>
           {#if key === 'Backspace'}
             <svg viewBox="0 0 32 24" aria-hidden="true">
               <path d="M11 3h16a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H11L2 12zM15 8l8 8M23 8l-8 8" />
@@ -624,7 +655,9 @@
   @supports (background-clip: text) {
     output {
       color: transparent;
-      background: linear-gradient(#f6ddb0, #e6bc80 55%, #d2a266);
+      background:
+        linear-gradient(105deg, #0000 44%, #fffaf0 50%, #0000 56%) 130% 0 / 300% 100% no-repeat,
+        linear-gradient(#f6ddb0, #e6bc80 55%, #d2a266);
       background-clip: text;
       filter: drop-shadow(0 -0.5px 0 #fff6) drop-shadow(0 1px 0 #6b4520)
         drop-shadow(0.02em 0.05em 0.04em #000b);
