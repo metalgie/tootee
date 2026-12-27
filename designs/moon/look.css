@@ -1,0 +1,85 @@
+@font-face {
+  font-family: 'Gilda Display';
+  src: url('../fonts/gilda-display-latin-400-normal.woff2') format('woff2');
+  /* The raised digits come from another font, so that ¹²³ match the rest. */
+  unicode-range: U+20-B1, U+B4-B8, U+BA-FF, U+2000-206F, U+2212;
+}
+:root {
+  --font: 'Gilda Display';
+  --ground: #04070b;
+  --text: #eef2f5;
+  --quiet: #b3bec7;
+  --line: #ffffff1a;
+  color-scheme: dark;
+}
+.digits {
+  text-shadow: 0 0 0.35em #b9d2e64d;
+}
+/* Dark glass on the water. Only a hair of silver shows where a button is. */
+.face {
+  border-radius: 99px;
+  border: 1px solid #dbe8f03d;
+  border-top-color: #f3f9ff8c;
+  background: #070d14dd;
+}
+.key:not(.equals):hover .face {
+  background: #14202cc9;
+}
+.equals .face {
+  background: #e9eff3;
+  color: #0a1016;
+}
+/* Dark glass, so that the light behind it never makes a past sum hard to read. */
+.history {
+  padding: 0.7rem 1.1rem;
+  border-radius: 1.4rem;
+  background: #05090ee0;
+}
+@media (min-width: 60rem) {
+  main {
+    grid-template: 24.5rem auto / minmax(0, 1fr) 23rem minmax(0, 1fr);
+    column-gap: 4rem;
+    min-height: 100vh;
+    padding: 0 3rem 1rem;
+  }
+  .scene {
+    height: 100%;
+  }
+  h1 {
+    top: 2rem;
+    left: 3rem;
+    font-size: 1.6rem;
+  }
+  .screen {
+    grid-column: 1 / -1;
+  }
+  .full,
+  .sum {
+    inset: 4.5rem 0 3rem;
+  }
+  .has-result .sum {
+    inset: 2.2rem 9.5rem auto;
+    height: 4rem;
+  }
+  .result {
+    inset: 6.5rem 0 4rem;
+  }
+  .problem {
+    font-size: 2rem;
+  }
+  .buttons {
+    grid-column: 2;
+    align-content: start;
+  }
+  .key {
+    height: 4rem;
+  }
+  .history {
+    grid-area: 2 / 1;
+    max-width: 19rem;
+    margin: 0 0 0 -1.1rem;
+  }
+  .past {
+    height: 18rem;
+  }
+}

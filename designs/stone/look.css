@@ -1,0 +1,88 @@
+@font-face {
+  font-family: Cinzel;
+  src: url('../fonts/cinzel-latin-400-normal.woff2') format('woff2');
+  /* Its own decimal point is too faint to read safely, so the point comes from Dot. */
+  unicode-range: U+20-2D, U+2F-B1, U+B4-B8, U+BA-FF, U+2000-206F, U+2212;
+}
+@font-face {
+  font-family: Dot;
+  src: url('../fonts/gilda-display-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+2E;
+}
+:root {
+  --font: Cinzel, Dot;
+  --align: left;
+  --ground: #dfe3e3;
+  --text: #20302c;
+  --quiet: #2b3935;
+  --line: #20302c26;
+  color-scheme: light;
+}
+.digits {
+  color: #7a4f12;
+}
+/* Tiles of the same stone, set a little in front of the wall. */
+.face {
+  border-radius: 3px;
+  background: linear-gradient(160deg, #ffffffd9, #f0f2f0a6);
+  box-shadow:
+    inset 1px 1px 0 #fff,
+    2px 4px 7px #2838363d,
+    0 0 0 1px #2838361a;
+}
+.sign .face,
+.edit .face {
+  background: linear-gradient(160deg, #dfe7e3e6, #c9d5d0d9);
+}
+.equals .face {
+  background: linear-gradient(160deg, #2f5148, #1b352f);
+  box-shadow: 2px 4px 8px #28383666;
+  color: #f4e3bd;
+}
+@media (min-width: 60rem) {
+  main {
+    grid-template: 23.5rem auto / 24rem minmax(0, 1fr);
+    column-gap: 7rem;
+    min-height: 100vh;
+    padding: 0 5rem 1rem;
+  }
+  .scene {
+    height: 100%;
+  }
+  h1 {
+    top: 2.2rem;
+    left: 5rem;
+    font-size: 1.5rem;
+  }
+  .screen {
+    grid-column: 1 / -1;
+  }
+  .full,
+  .sum {
+    inset: 5rem 0 1.8rem;
+  }
+  .has-result .sum {
+    inset: 4.8rem 0 auto;
+    height: 3.6rem;
+  }
+  .result {
+    inset: 8rem 0 1rem;
+  }
+  .problem {
+    font-size: 2.1rem;
+  }
+  .buttons {
+    max-width: none;
+    align-content: start;
+  }
+  .key {
+    height: 4.1rem;
+  }
+  .history {
+    margin: 0;
+    max-width: 24rem;
+  }
+  .past {
+    height: 18rem;
+  }
+}

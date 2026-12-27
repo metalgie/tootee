@@ -1,0 +1,109 @@
+@font-face {
+  font-family: 'Julius Sans One';
+  src: url('../fonts/julius-sans-one-latin-400-normal.woff2') format('woff2');
+  /* Its own decimal point is too faint to read safely, so the point comes from Dot. */
+  unicode-range: U+20-2D, U+2F-B1, U+B4-B8, U+BA-FF, U+2000-206F, U+2212;
+}
+@font-face {
+  font-family: Dot;
+  src: url('../fonts/gilda-display-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+2E;
+}
+:root {
+  --font: 'Julius Sans One', Dot;
+  --align: left;
+  --ground: #1b0509;
+  --text: #fff3ec;
+  --quiet: #efcfc6;
+  --line: #ffffff24;
+  color-scheme: dark;
+}
+.sum,
+.digits,
+.problem {
+  text-shadow: 0 2px 18px #14020680;
+}
+/* No boxes: only the signs themselves on a darker part of the cloth, with hairlines between. */
+.buttons {
+  gap: 0;
+  border-radius: 1.4rem;
+  background: #1a0408b8;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px #ffffff1c;
+}
+.key {
+  height: 4.35rem;
+  box-shadow: 0 0 0 0.5px #ffffff14;
+}
+.key:hover {
+  background: #ffffff12;
+}
+.key:focus-visible {
+  outline-offset: -4px;
+}
+.equals {
+  background: #f7ddd0;
+  color: #3a0711;
+}
+.equals:hover {
+  background: #fff;
+}
+@media (max-width: 59.99rem) {
+  .history {
+    padding: 0.8rem 1.1rem;
+    border-radius: 1.4rem;
+    background: #1a0408b8;
+  }
+}
+@media (min-width: 60rem) {
+  main {
+    grid-template: 27.5rem auto / minmax(0, 1fr) 22rem;
+    column-gap: 4rem;
+    min-height: 100vh;
+    padding: 0 4rem 1rem;
+  }
+  .scene {
+    height: 100%;
+  }
+  h1 {
+    top: 2.4rem;
+    left: 4rem;
+    font-size: 1.6rem;
+  }
+  .full,
+  .sum {
+    inset: 8rem 0 3rem;
+  }
+  .has-result .sum {
+    inset: 8rem 0 auto;
+    height: 4rem;
+  }
+  .result {
+    inset: 12rem 0 2.5rem;
+  }
+  .problem {
+    font-size: 2rem;
+    align-content: start;
+  }
+  .buttons {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+  }
+  .key {
+    height: 5.6rem;
+  }
+  .face {
+    font-size: 1.9rem;
+  }
+  .history {
+    margin: 0;
+    max-width: 24rem;
+    padding: 0.8rem 1.2rem;
+    border-radius: 1.4rem;
+    background: #1a0408a8;
+    align-self: start;
+  }
+  .past {
+    height: 13.5rem;
+  }
+}
