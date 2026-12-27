@@ -1,4 +1,4 @@
-<!-- The whole page. Plain on purpose: the real design comes later, once the owner has picked one. -->
+<!-- The whole page: the sum and its answer, the buttons and the history. -->
 <script lang="ts">
   import { tick } from 'svelte';
   import { APP_NAME } from './app-info';
@@ -228,7 +228,7 @@
   function pick(entry: PastSum) {
     now = finished(entry);
     // On a small screen the sum can be out of sight above the list.
-    sumPlace.scrollIntoView({ block: 'nearest' });
+    watch.scrollIntoView({ block: 'nearest' });
   }
 
   // Once, when the page is there.
@@ -236,6 +236,7 @@
 
   // A sum longer than its place shows its end, because that is where the typing happens. Svelte runs
   // this again each time the sum changes.
+  let watch: HTMLElement;
   let sumPlace: HTMLElement;
   $effect(() => {
     if (shownSum) sumPlace.scrollTop = sumPlace.scrollHeight;
@@ -257,58 +258,71 @@
 />
 
 <main>
-  <div class="calculator">
-    <h1>{APP_NAME}</h1>
-    <input
-      class="field"
-      bind:this={field}
-      aria-label="Type or paste a sum"
-      inputmode="none"
-      autocomplete="off"
-      autocapitalize="off"
-      spellcheck="false"
-      oninput={onfield}
-      oncompositionend={onfield}
-    />
+  <h1>{APP_NAME}</h1>
+  <input
+    class="field"
+    bind:this={field}
+    aria-label="Type or paste a sum"
+    inputmode="none"
+    autocomplete="off"
+    autocapitalize="off"
+    spellcheck="false"
+    oninput={onfield}
+    oncompositionend={onfield}
+  />
+  <div class="watch" bind:this={watch}>
     <p class="sum" bind:this={sumPlace}>Sum: <span data-testid="sum">{shownSum}</span></p>
     <div class="result">
       <p>Answer: <output data-testid="answer">{now.answer}</output></p>
       <p class="problem" role="alert">{showProblem(now.problem)}</p>
     </div>
-    <div class="buttons">
-      {#each KEYS as key (key)}
-        <button
-          type="button"
-          class={{ wide: key === 'C' || key === '0' }}
-          aria-label={NAMES[key]}
-          ontouchstart={(event) => ontouch(event, key)}
-          ontouchend={(event) => onlift(event, key)}
-          onclick={() => use(key)}
-        >
-          {key === 'Backspace' ? '⌫' : key}
-        </button>
-      {/each}
-    </div>
+  </div>
+
+  <div class="buttons">
+    {#each KEYS as key (key)}
+      <button
+        type="button"
+        class={{
+          wide: key === 'C' || key === '0',
+          gold: !/[\d.=]/.test(key),
+          equals: key === '=',
+        }}
+        aria-label={NAMES[key]}
+        ontouchstart={(event) => ontouch(event, key)}
+        ontouchend={(event) => onlift(event, key)}
+        onclick={() => use(key)}
+      >
+        <span class="face">
+          {#if key === 'Backspace'}
+            <svg viewBox="0 0 32 24" aria-hidden="true">
+              <path d="M11 3h16a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H11L2 12zM15 8l8 8M23 8l-8 8" />
+            </svg>
+          {:else}{key}{/if}
+        </span>
+      </button>
+    {/each}
   </div>
 
   <section class="history" aria-labelledby="history-title">
-    <h2 id="history-title">History</h2>
-    <div class="clear">
-      {#if isAsking}
-        <p id="question">Clear the whole history for good?</p>
-        <button
-          type="button"
-          bind:this={keepButton}
-          aria-describedby="question"
-          onclick={keepHistory}
-        >
-          Keep it
-        </button>
-        <button type="button" onclick={clearAll}>Yes, clear it</button>
-      {:else if history.past.length > 0}
-        <button type="button" bind:this={clearButton} onclick={askToClear}>Clear history</button>
-      {/if}
-    </div>
+    <header>
+      <h2 id="history-title">History</h2>
+      <div class="clear">
+        {#if isAsking}
+          <p id="question">Clear the whole history for good?</p>
+          <button
+            type="button"
+            bind:this={keepButton}
+            aria-describedby="question"
+            onclick={keepHistory}
+          >
+            Keep it
+          </button>
+          <button type="button" onclick={clearAll}>Yes, clear it</button>
+        {:else if history.past.length > 0}
+          <button type="button" bind:this={clearButton} onclick={askToClear}>Clear history</button>
+        {/if}
+      </div>
+    </header>
     <div class="past">
       <!-- Always there, so that a screen reader notices when its text changes. -->
       <p role="status">
@@ -335,39 +349,132 @@
 </main>
 
 <style>
-  /* The history is below the calculator, or next to it where there is room. Its place always has the
-     same size, full or empty, so that it never moves the buttons. */
+  /*
+    Where things are. On a phone the watch is above the buttons, and the history below them. Where there
+    is room, the watch is on the left.
+
+    --dial is how large the watch is: from its middle to the edge of the dial. The case makes it 1.075
+    times as large. It only depends on the window, so nothing a person types can move the buttons.
+  */
   main {
+    --key: 3.9rem;
+    --gap: 0.6rem;
+    /* As wide as fits, but on a short screen small enough to leave room for the buttons. */
+    --dial: min(
+      44vw,
+      15rem,
+      max(7.5rem, (100svh - 5 * var(--key) - 4 * var(--gap) - 2.6rem) / 2.15)
+    );
+    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 20rem);
+    grid-template-columns: minmax(0, 25rem);
     justify-content: center;
-    gap: 1rem 2rem;
+    padding: 0.4rem 1.25rem 2rem;
   }
 
-  @media (min-width: 45rem) {
+  h1 {
+    position: absolute;
+    top: 0.5rem;
+    left: 1rem;
+    z-index: 1;
+    font-size: 1.1rem;
+    line-height: 1.2;
+  }
+
+  .watch {
+    min-height: calc(var(--dial) * 2.15);
+    /* Until the watch is drawn here, the name stands above the sum. */
+    padding-top: 2.5rem;
+    margin-bottom: 0.8rem;
+  }
+
+  @media (min-width: 60rem), (min-width: 36rem) and (orientation: landscape) {
     main {
-      grid-template-columns: 20rem 20rem;
+      --page: min(100vw, 90rem);
+      --side: clamp(12.5rem, 32vw, 21rem);
+      --middle-gap: clamp(1rem, 5vw, 4rem);
+      --left: clamp(1rem, 3.125vw, 2.5rem);
+      --right: clamp(1rem, 5.625vw, 4.5rem);
+      --key: clamp(2.75rem, (100svh - 4.4rem) / 5, 3.9rem);
+      --dial: max(
+        6rem,
+        min(
+          44.5svh,
+          30rem,
+          (var(--page) - var(--side) - var(--middle-gap) - var(--left) - var(--right)) / 2.155
+        )
+      );
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--side);
+      column-gap: var(--middle-gap);
+      max-width: 90rem;
+      margin: 0 auto;
+      padding: 1rem var(--right) 1rem var(--left);
     }
-  }
 
-  p {
-    margin: 0;
-    overflow-wrap: anywhere;
-    line-height: 1.5rem;
+    h1 {
+      top: 1rem;
+      left: var(--left);
+    }
+
+    /* Stays in sight while the history scrolls by. */
+    .watch {
+      position: sticky;
+      top: 0.5rem;
+      grid-row: 1 / 3;
+      align-self: start;
+      margin: -0.5rem 0 0;
+    }
+
+    /* With enough height the whole page is in sight, and only the history itself scrolls. */
+    @media (min-height: 44rem) {
+      main {
+        height: min(100svh, 62rem);
+        margin-top: max(0px, (100svh - 62rem) / 2);
+        padding-block: 2.5rem 1.5rem;
+      }
+
+      h1 {
+        top: 2rem;
+        font-size: 1.6rem;
+      }
+
+      .watch {
+        align-self: center;
+        margin: 0;
+        translate: 0 -0.5rem;
+      }
+
+      .history {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        min-height: 0;
+      }
+
+      .history .past {
+        height: auto;
+      }
+    }
   }
 
   /* Out of sight, but still there for the browser and for screen readers. */
   .field {
     position: absolute;
     width: 1px;
+    height: 1px;
     padding: 0;
     border: 0;
     opacity: 0;
+    overflow: hidden;
     pointer-events: none;
   }
 
+  .watch p {
+    overflow-wrap: anywhere;
+    line-height: 1.5rem;
+  }
+
   /* Shows that typing goes into the sum. */
-  .field:focus-visible + .sum {
+  .field:focus-visible ~ .watch .sum {
     outline: 1px solid;
   }
 
@@ -399,27 +506,117 @@
     overflow-y: auto;
   }
 
+  .buttons {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--gap);
+    /* On a phone, two quick taps are two key presses, not a zoom. */
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .buttons button {
+    height: var(--key);
+    border-radius: 99px;
+  }
+
+  .wide {
+    grid-column: span 2;
+  }
+
+  /* Push buttons turned from dark steel, with one bright edge where the light meets them. */
+  .face {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(#24272d, #121418);
+    box-shadow:
+      inset 0 1px 0 #ffffff38,
+      inset 0 0 0 1px #ffffff12,
+      0 5px 12px #000000a0;
+    font-size: 1.6rem;
+    line-height: 1;
+  }
+
+  .gold .face {
+    color: var(--gold);
+    font-size: 1.9rem;
+  }
+
+  .gold.wide .face {
+    font-size: 1.6rem;
+  }
+
+  .equals .face {
+    background: linear-gradient(160deg, #f8e4bd, #d9ae72 55%, #c4935a);
+    color: #1b1208;
+    font-size: 1.9rem;
+  }
+
+  @media (hover: hover) {
+    .buttons button:hover .face {
+      filter: brightness(1.15);
+    }
+  }
+
+  .face svg {
+    width: min(1.15em, 72%);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  /* Its place always has the same size, full or empty, so that it never moves the buttons. */
+  .history {
+    margin-top: 1.6rem;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    min-height: 2.9rem;
+  }
+
+  h2 {
+    font-size: 1.15rem;
+    line-height: 1.5;
+  }
+
   /* "Yes" is at the other end, or below, where "Clear history" never was. The second of two quick taps
      must not hit it, and not every phone says that a tap is the second one. */
   .clear {
     display: flex;
     flex-wrap: wrap;
-    place-content: start space-between;
-    min-height: 5rem;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
   }
 
+  .clear:has(#question),
   #question {
     flex-basis: 100%;
   }
 
+  .clear button {
+    padding: 0.25rem 0;
+    border-bottom: 1px solid var(--quiet);
+  }
+
   .past {
-    height: 20rem;
+    height: 19rem;
     overflow-y: auto;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+    scrollbar-width: thin;
+    scrollbar-color: #6b6452 #0000;
   }
 
   ol {
-    margin: 0;
-    padding: 0;
     list-style: none;
   }
 
@@ -429,12 +626,20 @@
     contain-intrinsic-size: auto 4rem;
   }
 
+  li + li {
+    border-top: 1px solid var(--line);
+  }
+
   li button {
     width: 100%;
+    padding: 0.65rem 0.25rem;
     text-align: start;
-    overflow-wrap: anywhere;
     /* Shows where the keyboard is. Outside the button it could be cut off. */
-    outline-offset: -3px;
+    outline-offset: -2px;
+  }
+
+  li button:hover {
+    background: var(--line);
   }
 
   /* A long sum ends in … after two lines. The whole answer always shows. */
@@ -444,26 +649,13 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
+    color: var(--quiet);
   }
 
   .answer {
     display: block;
-  }
-
-  .buttons {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.25rem;
-    /* On a phone, two quick taps are two key presses, not a zoom. */
-    touch-action: manipulation;
-  }
-
-  button {
-    min-height: 3rem;
-    font-size: 1.25rem;
-  }
-
-  .wide {
-    grid-column: span 2;
+    font-size: 1.3rem;
+    /* Or the = would stand alone on its line before a long number. */
+    word-break: break-all;
   }
 </style>
