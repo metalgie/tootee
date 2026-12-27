@@ -1,5 +1,6 @@
 // The starting point: puts the App component on the page.
 import { mount } from 'svelte';
+import './page.css';
 import App from './App.svelte';
 import { APP_NAME } from './app-info';
 

@@ -15,14 +15,17 @@ export default defineConfig({
       injectRegister: 'script-defer',
       // A new version waits until every tootee window is closed, so it never interrupts a sum.
       registerType: 'prompt',
+      // Which files it keeps for offline use. The font is not in the usual list.
+      workbox: { globPatterns: ['**/*.{js,css,html,woff2}'] },
       manifest: {
         name: APP_NAME,
         short_name: APP_NAME,
         description: 'A free, beautiful calculator that works offline',
         display: 'standalone',
-        // Plain placeholders, like the icons, until the design is picked.
-        theme_color: '#333333',
-        background_color: '#ffffff',
+        // The colour of the page, so that opening the installed app does not flash white.
+        theme_color: '#08090b',
+        background_color: '#08090b',
+        // Still plain placeholders.
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
