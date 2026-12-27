@@ -443,8 +443,17 @@ test('a full history of the longest sums opens quickly, and typing stays instant
   await page.reload();
   await expect(entries(page)).toHaveCount(MOST_SUMS);
   const opened = await page.evaluate(async () => {
-    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
-    return performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? Infinity;
+    // The browser writes this time down a little after the picture itself, so this waits for it.
+    const [first] = await new Promise<PerformanceEntry[]>((done) => {
+      new PerformanceObserver((list, observer) => {
+        const found = list.getEntriesByName('first-contentful-paint');
+        if (found.length > 0) {
+          observer.disconnect();
+          done(found);
+        }
+      }).observe({ type: 'paint', buffered: true });
+    });
+    return first?.startTime ?? Infinity;
   });
   const pressed = await page.evaluate(async () => {
     const key = (name: string) =>
