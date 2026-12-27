@@ -3,6 +3,13 @@ import { defineConfig, devices } from '@playwright/test';
 
 const url = 'http://localhost:4173/tootee/';
 
+// Showing the browser starts the whole Chromium. On Windows, that tries an empty Windows password in
+// every new profile, and enough of those lock the account. CONTRIBUTING.md says more.
+const showsBrowser = process.argv.some((word) => /^--(headed|debug|ui)/.test(word));
+if (process.platform === 'win32' && (showsBrowser || process.env.PWDEBUG)) {
+  throw new Error('Do not show the browser on Windows: it can lock your Windows account.');
+}
+
 export default defineConfig({
   testDir: 'tests',
   fullyParallel: true,

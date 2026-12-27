@@ -10,6 +10,10 @@ How a change gets into tootee. Anyone may suggest one; only the maintainer's sid
 4. Run what GitHub runs: `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`,
    `npm run build` and `npm run test:browser`. `npm run format` fixes the formatting. The browser
    tests need a browser of their own: get it once with `npx playwright install chromium`.
+   One test needs the whole browser and runs only on GitHub, so it shows as skipped on your computer.
+   Never start the whole Chromium or Edge from a test or a script on Windows (`channel`,
+   `--headed`, `--debug`, `--ui` or `headless: false`): each new profile counts as one wrong Windows
+   password, and that can lock the account.
 5. Commit with `git commit -s`. The `-s` signs it off: you confirm you may share the code under
    the MIT licence, as the [Developer Certificate of Origin](https://developercertificate.org)
    describes.

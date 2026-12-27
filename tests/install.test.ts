@@ -34,6 +34,10 @@ test('the browser finds nothing wrong, and offers to install it', async ({
   playwright,
   baseURL,
 }, testInfo) => {
+  // On Windows, the whole browser with a new profile tries an empty Windows password once, to see if
+  // the account has none. Windows counts that as a wrong password, and ten in ten minutes can lock the
+  // account. So this runs only on GitHub, which uses Linux. The cut-down browser never does it.
+  test.skip(!process.env.GITHUB_ACTIONS, 'the whole browser runs only on GitHub');
   // The whole browser. The cut-down one that the other tests use says that anything can be installed.
   // Also a profile of its own, on disk: tests run in private windows, and those never offer this.
   const context = await playwright.chromium.launchPersistentContext(
