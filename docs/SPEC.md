@@ -12,7 +12,7 @@ installed, and works without internet.
 ## The problem it solves
 
 Working sums out by hand is slow. Calculators already exist, so tootee has to earn its place by
-being the most beautiful and festive one people have used, while always being right.
+being the most beautiful one people have used, while always being right.
 
 ## Who uses it
 
@@ -36,8 +36,9 @@ millions of people. The math runs on each person's own device, so more users nee
 - Takes input from on-screen buttons and from the keyboard.
 - Keeps a history of past sums, still there after closing, until the person clears it. It holds the
   newest 1000. Why: `docs/adr/0006-storing-the-history.md`.
-- Looks spectacular: a festive design with rich animation, chosen by the owner from real options.
-  It stays readable, and calms down for people whose device asks for less motion.
+- Looks spectacular, in a grown-up way: a fine watch with a steel case, a midnight-blue dial and a gold
+  hand that answers to every key. The owner chose it from real options. It stays readable, and calms
+  down for people whose device asks for less motion. How it is drawn: `docs/adr/0007-drawing-the-watch.md`.
 - Opens and works with the internet off, after the first visit.
 
 ## Not yet (explicitly out of version 1)
@@ -84,5 +85,5 @@ Releasing to the public page always needs the owner's word.
 
 ## Open questions
 
-- Which design? The owner picks from real options before the full look is built.
+- ~~Which design?~~ Answered on 2026-12-27: the owner picked the watch.
 - Is anyone else already using the name "tootee"? To check before the first public release.

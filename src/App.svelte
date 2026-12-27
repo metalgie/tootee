@@ -559,6 +559,13 @@
     pointer-events: none;
   }
 
+  /* Always in sight, although nobody sees it. Safari scrolls to where typing goes, and the page would jump. */
+  .field {
+    position: fixed;
+    top: 0;
+    left: 0;
+  }
+
   .between {
     white-space: pre;
   }
@@ -625,7 +632,7 @@
   }
 
   /* A thin gold line shows that typing goes into the sum. It takes up no room, so it cannot push
-     anything to the next line. */
+     anything to the next line. It is a border, because high contrast keeps those. */
   .field:focus-visible ~ .watch .shown::after {
     content: '';
     display: inline-block;
@@ -694,8 +701,10 @@
     display: grid;
     place-items: center;
     height: 100%;
+    /* Nobody sees this line, except with high contrast: Windows then gives it a colour. */
+    border: 1px solid transparent;
     border-radius: inherit;
-    background: linear-gradient(#24272d, #121418);
+    background: linear-gradient(#24272d, #121418) border-box;
     box-shadow:
       inset 0 1px 0 #ffffff38,
       inset 0 0 0 1px #ffffff12,
@@ -714,7 +723,7 @@
   }
 
   .equals .face {
-    background: linear-gradient(160deg, #f8e4bd, #d9ae72 55%, #c4935a);
+    background: linear-gradient(160deg, #f8e4bd, #d9ae72 55%, #c4935a) border-box;
     color: #1b1208;
     font-size: 1.9rem;
   }
@@ -824,5 +833,18 @@
     font-size: 1.3rem;
     /* Or the = would stand alone on its line before a long number. */
     word-break: break-all;
+  }
+
+  /* With high contrast, Windows picks the colours. Gold letters would be see-through there. */
+  @media (forced-colors: active) {
+    output {
+      color: CanvasText;
+      background: none;
+      filter: none;
+    }
+
+    .buttons .face {
+      background: none;
+    }
   }
 </style>

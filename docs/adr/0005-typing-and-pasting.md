@@ -54,3 +54,5 @@ out the ≈, and the rounded number could be pasted as if it were exact.
   put together shows only once it is done.
 - The keyboard has no × and ÷, so people type `*` and `/`. The screen shows the signs of the buttons
   instead, and so does a copied sum. The sum itself, and what is stored, stays as it was typed.
+- What is copied from the dial is plain text, without its large letters. A sum copied together with its
+  answer reads `3×5 = 15`, because 3×515 would be another sum. Pasted back, it is refused.

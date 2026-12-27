@@ -1,5 +1,6 @@
 // The watch, in a real browser: that it moves, rests, fits and can be read, and never slows a key down.
-import { expect, test, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { answer, button, click, sum } from './page';
 
 const LONG_ANSWER = '−0.' + '7'.repeat(30);
@@ -259,6 +260,139 @@ test('where the keyboard is can be seen', async ({ page }) => {
     expect(outline).toContain('2px');
   }
   expect(await line()).not.toBe('2px');
+});
+
+// The automatic accessibility check. It cannot judge letters on a picture, so contrast has a test of
+// its own below.
+for (const { name, use } of [
+  { name: 'on a wide screen', use: {} },
+  { name: 'on a phone', use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+]) {
+  test.describe(name, () => {
+    test.use(use);
+    test('the page passes the accessibility check', async ({ page }) => {
+      const expectNoProblems = async (what: string) => {
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        expect(
+          violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join()}`),
+          what,
+        ).toEqual([]);
+      };
+      for (const [what, keys] of Object.entries(TYPED)) {
+        await enter(page, keys);
+        await expectNoProblems(what);
+      }
+      await page.getByRole('button', { name: 'Clear history' }).click();
+      await expectNoProblems('the question');
+    });
+
+    test('every text stands out from what is behind it', async ({ page }) => {
+      for (const keys of [TYPED['a long answer'], TYPED['a problem'], TYPED['a long sum']]) {
+        await enter(page, keys);
+        await expect.poll(() => running(page)).toBe(0);
+        const least = await contrasts(page);
+        expect(Object.keys(least).length).toBeGreaterThan(8);
+        for (const [what, contrast] of Object.entries(least)) {
+          expect(contrast, what).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+  });
+}
+
+/**
+ * The least contrast of each text with what is really behind it. This hides the letters, takes a
+ * picture, and compares the colour of the letters with every pixel where they were.
+ */
+async function contrasts(page: Page): Promise<Record<string, number>> {
+  const hide = await page.addStyleTag({
+    content: `.shown, .problem, h1, h2, .face, .history :is(p, button, span) {
+        color: transparent !important; forced-color-adjust: none !important; }
+      output { background: none !important; }
+      .face svg, .shown::after { visibility: hidden !important; }`,
+  });
+  const picture = (await page.screenshot({ animations: 'disabled' })).toString('base64');
+  await hide.evaluate((style) => (style as HTMLElement).remove());
+  return page.evaluate(async (picture) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${picture}`;
+    await image.decode();
+    const pen = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    if (!pen) throw new Error('no canvas');
+    pen.drawImage(image, 0, 0);
+    const brightness = (colour: ArrayLike<number>) =>
+      [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
+        const part = (colour[index] ?? 0) / 255;
+        return sum + weight * (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4);
+      }, 0);
+    const between = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const least: Record<string, number> = {};
+    for (const element of document.querySelectorAll(
+      '.shown, output, .problem, h1, h2, .face, .history p, .history button, .past-sum, .answer',
+    )) {
+      if (!element.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const { color, backgroundImage, backgroundClip } = getComputedStyle(element);
+      // Gold letters have several colours. Each of them counts, but not what is see-through.
+      const written = backgroundClip === 'text' ? backgroundImage : color;
+      const colours = [...written.matchAll(/rgba?\(([^)]+)\)/g)]
+        .map(([, parts = '']) => parts.split(/[ ,/]+/).map(Number))
+        .filter(([, , , alpha = 1]) => alpha === 1);
+      if (colours.length === 0) throw new Error(`no colour in ${written}`);
+      const name = `${element.className || element.tagName} ${element.textContent.trim().slice(0, 20)}`;
+      const clip = element.closest('.sum, .past')?.getBoundingClientRect();
+      for (const box of range.getClientRects()) {
+        const top = Math.max(box.top, clip?.top ?? 0, 0);
+        const bottom = Math.min(box.bottom, clip?.bottom ?? innerHeight, innerHeight);
+        if (bottom - top < 1 || box.width < 1) continue;
+        const { data } = pen.getImageData(box.left, top, box.width, bottom - top);
+        for (let at = 0; at < data.length; at += 4) {
+          const behind = brightness(data.subarray(at, at + 3));
+          for (const colour of colours) {
+            const contrast = between(behind, brightness(colour));
+            if (contrast < (least[name] ?? Infinity)) least[name] = contrast;
+          }
+        }
+      }
+    }
+    return least;
+  }, picture);
+}
+
+test.describe('with high contrast', () => {
+  test.use({ contextOptions: { forcedColors: 'active' } });
+
+  test('every text can be seen', async ({ page }) => {
+    // What the system picks cannot be asked for, so this looks at the picture: where something is
+    // written, there must be very light and very dark pixels.
+    const range = (place: Locator) =>
+      place.screenshot({ animations: 'disabled' }).then((picture) =>
+        page.evaluate(async (picture) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${picture}`;
+          await image.decode();
+          const pen = new OffscreenCanvas(image.width, image.height).getContext('2d');
+          if (!pen) throw new Error('no canvas');
+          pen.drawImage(image, 0, 0);
+          const { data } = pen.getImageData(0, 0, image.width, image.height);
+          const greens = data.filter((_, index) => index % 4 === 1);
+          return greens.reduce((a, b) => Math.max(a, b)) - greens.reduce((a, b) => Math.min(a, b));
+        }, picture.toString('base64')),
+      );
+    const seen = async (places: string[]) => {
+      for (const place of places) {
+        expect(await range(page.locator(place).first()), place).toBeGreaterThan(130);
+      }
+    };
+    await enter(page, TYPED['a long answer']);
+    await seen(['.shown', 'output', 'h1', 'h2', '.equals', '.wide', '.past-sum', '.answer']);
+    await enter(page, TYPED['a problem']);
+    await seen(['.shown', '.problem']);
+    // Contrast is up to the system here, and the check does not know its colours.
+    const { violations } = await new AxeBuilder({ page }).disableRules('color-contrast').analyze();
+    expect(violations.map(({ id }) => id)).toEqual([]);
+  });
 });
 
 test('copying from the dial gives plain text', async ({ page, context }) => {
