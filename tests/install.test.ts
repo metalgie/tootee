@@ -1,6 +1,7 @@
 // Installing tootee, and what it keeps on the device to open without internet.
 import { expect, test } from '@playwright/test';
 import { APP_NAME } from '../src/app-info';
+import { answer, click } from './page';
 
 // The whole browser. The cut-down one that the other tests use says that anything can be installed.
 test.use({ channel: 'chromium' });
@@ -127,4 +128,26 @@ test('it is dark from the first moment, before anything else has arrived', async
   }));
   expect(ground).toBe('rgb(8, 9, 11)');
   expect(theme).toBe('#08090b');
+});
+
+test('with the internet off, nothing is missing, not even an icon', async ({ page, context }) => {
+  await page.goto('./');
+  await page.evaluate(async () => void (await navigator.serviceWorker.ready));
+  await context.setOffline(true);
+  const reopened = await context.newPage();
+  await page.close();
+  const missing: string[] = [];
+  reopened.on('requestfailed', (request) => missing.push(request.url()));
+  await reopened.goto('./');
+  await click(reopened, '1÷3=');
+  await expect(answer(reopened)).toHaveText('≈0.333333333333333');
+  // Everything that the page names: the font, its icons and the manifest, with the icon in there.
+  const loaded = await reopened.evaluate(async () => {
+    const links = [...document.querySelectorAll<HTMLLinkElement>('link[href]')];
+    const files = [...links.map(({ href }) => href), new URL('icon-192.png', location.href).href];
+    return Promise.all(files.map(async (file) => (await fetch(file)).ok));
+  });
+  expect(loaded).toHaveLength(6);
+  expect(loaded.every(Boolean)).toBe(true);
+  expect(missing).toEqual([]);
 });
