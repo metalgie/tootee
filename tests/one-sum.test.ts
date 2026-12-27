@@ -261,7 +261,7 @@ test('every sign has a button, and × goes before +', async ({ page }) => {
 test('the signs on the keyboard work, and an answer that never ends says so', async ({ page }) => {
   await page.keyboard.type('5*-2/3-1');
   await page.keyboard.press('Enter');
-  await expect(sum(page)).toHaveText('5*-2/3-1');
+  await expect(sum(page)).toHaveText('5×−2÷3−1');
   await expect(answer(page)).toHaveText('≈−4.33333333333333');
 });
 
@@ -338,14 +338,14 @@ test('a character typed by its number, as Windows allows, is not lost', async ({
 test('a sum on the number pad, with Num Lock off and on', async ({ page }) => {
   // Without Shift, the test browser acts as if Num Lock is off: 7 is Home, and 1 is End.
   for (const key of ['7', '1', 'Subtract', '2', 'Enter']) await page.keyboard.press(`Numpad${key}`);
-  await expect(sum(page)).toHaveText('71-2');
+  await expect(sum(page)).toHaveText('71−2');
   await expect(answer(page)).toHaveText('69');
   await page.keyboard.press('Escape');
   for (const key of ['Shift+Numpad7', 'Shift+NumpadDecimal', 'Shift+Numpad5', 'NumpadMultiply']) {
     await page.keyboard.press(key);
   }
   await page.keyboard.type('2=');
-  await expect(sum(page)).toHaveText('7.5*2');
+  await expect(sum(page)).toHaveText('7.5×2');
   await expect(answer(page)).toHaveText('15');
 });
 
@@ -501,6 +501,18 @@ test.describe('copying and pasting', () => {
     await page.keyboard.press('ControlOrMeta+v');
     await click(page, '×3=');
     await expect(page.getByRole('alert')).toContainText('rounded');
+  });
+
+  test('a sum copied from the screen can be pasted, with the signs it shows', async ({ page }) => {
+    await page.keyboard.type('5*-2/4-1');
+    await sum(page).evaluate((element) => getSelection()?.selectAllChildren(element));
+    await page.keyboard.press('ControlOrMeta+c');
+    expect(await copied(page)).toBe('5×−2÷4−1');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+v');
+    await page.keyboard.press('Enter');
+    await expect(sum(page)).toHaveText('5×−2÷4−1');
+    await expect(answer(page)).toHaveText('−3.5');
   });
 
   test('a sign from the symbol panel still arrives after the answer was copied', async ({

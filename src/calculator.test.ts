@@ -2,7 +2,16 @@
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { calculate } from './math/calculate';
-import { keyFor, KEYS, keysIn, press, showSum, START, type Calculator } from './calculator';
+import {
+  keyFor,
+  KEYS,
+  keysIn,
+  press,
+  showProblem,
+  showSum,
+  START,
+  type Calculator,
+} from './calculator';
 
 const pressAll = (keys: string, from: Calculator = START) =>
   [...keys].reduce((now, key) => press(now, key), from);
@@ -67,6 +76,19 @@ test('the sum on the screen shows with brackets what was carried on', () => {
   expect(showSum('')).toBe('');
   expect(showSum('1+2×3')).toBe('1+2×3');
   expect(showSum('1÷3\n+1\n×')).toBe('((1÷3)+1)×');
+});
+
+test('the screen shows the signs of the buttons, whichever key typed them', () => {
+  const typed = pressAll('5*-2/3-1=');
+  expect(showSum(typed.sum)).toBe('5×−2÷3−1');
+  // What is stored stays as it was typed, and what is shown means the same sum.
+  expect(typed.sum).toBe('5*-2/3-1');
+  expect(pressAll(`${showSum(typed.sum)}=`).answer).toBe(typed.answer);
+  // A message about a sign shows the same sign as the sum above it.
+  expect(showProblem(pressAll('*2=').problem)).toBe('The "×" needs a number before it.');
+  expect(showProblem(pressAll('/2=').problem)).toBe('The "÷" needs a number before it.');
+  expect(showProblem(pressAll('2x3=').problem)).toBe('tootee cannot read "x" in a sum.');
+  expect(showProblem(undefined)).toBe('');
 });
 
 test('a wrong sign after a rounded answer can be swapped, and still counts for all of it', () => {

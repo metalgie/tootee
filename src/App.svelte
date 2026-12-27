@@ -2,7 +2,16 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { APP_NAME } from './app-info';
-  import { keyFor, KEYS, keysIn, press, showSum, START, type Calculator } from './calculator';
+  import {
+    keyFor,
+    KEYS,
+    keysIn,
+    press,
+    showProblem,
+    showSum,
+    START,
+    type Calculator,
+  } from './calculator';
   import { paste } from './paste';
   import { addSum, clearHistory, isCleared, loadHistory, type PastSum } from './history';
 
@@ -264,7 +273,7 @@
     <p class="sum" bind:this={sumPlace}>Sum: <span data-testid="sum">{shownSum}</span></p>
     <div class="result">
       <p>Answer: <output data-testid="answer">{now.answer}</output></p>
-      <p class="problem" role="alert">{now.problem}</p>
+      <p class="problem" role="alert">{showProblem(now.problem)}</p>
     </div>
     <div class="buttons">
       {#each KEYS as key (key)}

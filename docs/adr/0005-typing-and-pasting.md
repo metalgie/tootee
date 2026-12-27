@@ -52,3 +52,5 @@ out the ≈, and the rounded number could be pasted as if it were exact.
   presses and pasting work.
 - Languages that put characters together from several keys, such as Japanese, can do so. What is being
   put together shows only once it is done.
+- The keyboard has no × and ÷, so people type `*` and `/`. The screen shows the signs of the buttons
+  instead, and so does a copied sum. The sum itself, and what is stored, stays as it was typed.
