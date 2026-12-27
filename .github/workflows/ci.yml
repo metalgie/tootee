@@ -39,7 +39,7 @@ jobs:
       - name: Build
         run: npm run build
       - name: Get the browser for the browser tests
-        run: npx playwright install --with-deps --only-shell chromium
+        run: npx playwright install --with-deps chromium
       - name: Browser tests
         run: npm run test:browser
       - name: Known security holes in dependencies
