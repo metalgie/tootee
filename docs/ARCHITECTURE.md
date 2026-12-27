@@ -24,7 +24,8 @@ appended to.
   plain-words problem out. It reads the sum and works it out in the right order. `fraction.ts` holds
   the exact numbers. `show.ts` writes the finished answer in digits, and is the only place that may
   round. Nothing here knows about the page.
-- **`src/saved-sum.ts`** is the only code that touches the browser's storage.
+- **`src/history.ts`** remembers the finished sums, and is the only code that touches the browser's
+  storage. How the list looks, and the question before clearing it, are in `App.svelte`.
 - **`src/app-info.ts`** holds facts more than one place needs, such as the name.
 - **`public/`** holds files copied as they are: for now, placeholder icons.
 - **`tests/`** holds the browser tests. Tests of one file sit next to that file in `src/`.
@@ -33,7 +34,10 @@ appended to.
 ## How it moves
 
 A key press goes `App.svelte` → `calculator.ts` → `math/calculate.ts`, and the answer comes back the
-same way. Pasted text goes `App.svelte` → `paste.ts`, and waits there for the =. After a finished sum, `App.svelte` asks `saved-sum.ts` to remember it.
+same way. Pasted text goes `App.svelte` → `paste.ts`, and waits there for the =. After a finished
+sum, `App.svelte` asks `history.ts` to remember it. Picking a past sum puts it back on the screen as if
+it was just finished. When another tootee window changes the history, the browser tells this one, which
+then reads it again.
 
 Vite turns `src/` into plain files in `dist/`. The browser loads those, and everything after that
 happens on the person's device. There is no server of ours.
@@ -46,10 +50,11 @@ version is fetched in the background and takes over once every tootee window has
 
 ## Where data lives
 
-The last finished sum is in the browser's `localStorage`, on the person's device, under
-`tootee:last-sum`. Only the sum is stored, with all its lines if it was carried on from a rounded
-answer. Its answer is worked out again on opening. Missing, damaged or blocked storage means tootee
-opens empty.
+The finished sums are in the browser's `localStorage`, on the person's device, the newest 1000. Each has
+a name of its own that starts with `tootee:sum:`. Earlier versions kept one, under `tootee:last-sum`, and
+that is still read. Only the sums are stored, and their answers are worked out again on opening. A
+damaged sum is left out. With blocked or full storage tootee works as usual, and says that it could not
+keep every sum. Why: `docs/adr/0006-storing-the-history.md`.
 
 ## Where the rules are
 
@@ -58,4 +63,5 @@ opens empty.
 - Why these tools: `docs/adr/0001-the-stack.md`. Why exact fractions:
   `docs/adr/0002-exact-fractions.md`. How answers are shown: `docs/adr/0003-showing-answers.md`. How a
   sum goes on after an answer: `docs/adr/0004-carrying-on.md`. What typing and pasting do:
-  `docs/adr/0005-typing-and-pasting.md`.
+  `docs/adr/0005-typing-and-pasting.md`. How the history is
+  stored: `docs/adr/0006-storing-the-history.md`.

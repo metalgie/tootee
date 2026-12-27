@@ -2,7 +2,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { calculate } from './math/calculate';
-import { keyFor, KEYS, press, pressEach, showSum, START, type Calculator } from './calculator';
+import { keyFor, KEYS, keysIn, press, showSum, START, type Calculator } from './calculator';
 
 const pressAll = (keys: string, from: Calculator = START) =>
   [...keys].reduce((now, key) => press(now, key), from);
@@ -244,6 +244,8 @@ test('the number pad types numbers with Num Lock off too', () => {
 
 // The symbol panel of Windows, dictation and Japanese keyboards hand over text, not key presses.
 describe('characters that arrive without a key press', () => {
+  const pressEach = (now: Calculator, text: string) => keysIn(text).reduce(press, now);
+
   test('count the same as their keys, however many arrive at once', async () => {
     // As a sum by itself, −5 would be the answer.
     expect(pressEach(pressAll('1+2='), '−５=')).toEqual({ sum: '3−5', answer: '−2' });

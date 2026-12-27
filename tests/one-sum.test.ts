@@ -1,28 +1,7 @@
 // The whole way through, in a real browser: key press, answer, saving, and no internet.
 import { expect, test, type Page } from '@playwright/test';
 import { APP_NAME } from '../src/app-info';
-
-const answer = (page: Page) => page.getByTestId('answer');
-const sum = (page: Page) => page.getByTestId('sum');
-
-/** What a screen reader says for each button that is not a digit. ⌫ takes away the last character. */
-const NAMES: Record<string, string> = {
-  C: 'Clear',
-  '⌫': 'Delete last character',
-  '÷': 'Divide',
-  '×': 'Multiply',
-  '−': 'Minus',
-  '+': 'Plus',
-  '.': 'Point',
-  '=': 'Equals',
-};
-
-const button = (page: Page, key: string) =>
-  page.getByRole('button', { name: NAMES[key] ?? key, exact: true });
-
-async function click(page: Page, keys: string) {
-  for (const key of keys) await button(page, key).click();
-}
+import { answer, button, click, placesOfButtons, sum } from './page';
 
 /** Types a character that has no key of its own, as Alt and a number does on Windows. */
 async function typeWithoutKey(page: Page, text: string) {
@@ -78,14 +57,7 @@ for (const { width, letters } of [
   test(`the buttons never move, screen ${width} wide, letters of ${letters}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
     await page.addStyleTag({ content: `html { font-size: ${letters}px; }` });
-    /** Where each button is, counted from the top of the page, because the page itself may scroll. */
-    const places = () =>
-      page.getByRole('button').evaluateAll((buttons) =>
-        buttons.map((element) => {
-          const { x, y, width, height } = element.getBoundingClientRect();
-          return { x, y: y + window.scrollY, width, height };
-        }),
-      );
+    const places = () => placesOfButtons(page);
     /** No part of an answer may be hidden. A cut-off answer looks like another one. */
     const expectWholeAnswer = async () => {
       const hidden = await answer(page).evaluate((element) => {
@@ -396,7 +368,7 @@ test('characters that arrive without a key press are not lost', async ({ page })
   // Also after clicking a button, and after clicking next to them.
   await click(page, '+');
   await page.keyboard.insertText('5');
-  await page.getByRole('heading').click();
+  await page.getByRole('heading', { name: APP_NAME }).click();
   await page.keyboard.insertText('−');
   await page.keyboard.type('1');
   // Undo and redo must not bring any of it back a second time.
@@ -543,7 +515,7 @@ test.describe('copying and pasting', () => {
     await page.keyboard.type('5=');
     await expect(answer(page)).toHaveText('1.25');
     // Also when something is still selected while a button is clicked.
-    await page.getByRole('heading').dblclick();
+    await page.getByRole('heading', { name: APP_NAME }).dblclick();
     await click(page, '+');
     await page.keyboard.insertText('1');
     await expect(sum(page)).toHaveText('1.25+1');

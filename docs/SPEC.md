@@ -34,7 +34,8 @@ millions of people. The math runs on each person's own device, so more users nee
   `docs/adr/0003-showing-answers.md`.
 - Explains problems such as dividing by zero in plain words.
 - Takes input from on-screen buttons and from the keyboard.
-- Keeps a history of past sums, still there after closing, until the person clears it.
+- Keeps a history of past sums, still there after closing, until the person clears it. It holds the
+  newest 1000. Why: `docs/adr/0006-storing-the-history.md`.
 - Looks spectacular: a festive design with rich animation, chosen by the owner from real options.
   It stays readable, and calms down for people whose device asks for less motion.
 - Opens and works with the internet off, after the first visit.
