@@ -24,17 +24,32 @@ export default defineConfig({
       // Or the plugin would add every icon of the manifest again.
       includeManifestIcons: false,
       manifest: {
+        // How a browser recognises the app once it is installed. Never change it: people who have tootee
+        // would then have an old app that no longer updates.
+        id: '/tootee/',
         name: APP_NAME,
         short_name: APP_NAME,
         description: 'A free, beautiful calculator that works offline',
+        lang: 'en',
+        dir: 'ltr',
         display: 'standalone',
         // The colour of the page, so that opening the installed app does not flash white.
         theme_color: '#08090b',
         background_color: '#08090b',
-        // Still plain placeholders.
+        // scripts/draw-icons.ts draws them. Windows shrinks one of them for the taskbar.
         icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          ...[192, 512].map((size) => ({
+            src: `icon-${size}.png`,
+            sizes: `${size}x${size}`,
+            type: 'image/png',
+          })),
+          // Android cuts a circle or another shape out of this one.
+          {
+            src: 'icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
         ],
       },
     }),

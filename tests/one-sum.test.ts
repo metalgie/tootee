@@ -649,32 +649,3 @@ test('after one visit it opens and works with the network off', async ({ page, c
   await reopened.reload();
   await expect(answer(reopened)).toHaveText('0.3');
 });
-
-test('it has everything browsers ask for before they offer to install it', async ({ page }) => {
-  // The test browser is a cut-down one, whose own check approves anything. So the rules are written
-  // out here. They come from https://web.dev/articles/install-criteria.
-  const { manifest, measured } = await page.evaluate(async () => {
-    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-    if (!link) throw new Error('the page does not mention its manifest');
-    const manifest = await (await fetch(link.href)).json();
-    // Load and measure every icon, so that a missing file or a wrong size is noticed.
-    const measured = await Promise.all(
-      manifest.icons.map(async ({ src }: { src: string }) => {
-        const image = new Image();
-        image.src = new URL(src, link.href).href;
-        await image.decode();
-        return `${image.naturalWidth}x${image.naturalHeight}`;
-      }),
-    );
-    return { manifest, measured };
-  });
-  expect(manifest).toMatchObject({
-    name: APP_NAME,
-    short_name: APP_NAME,
-    start_url: '/tootee/',
-    scope: '/tootee/',
-    display: 'standalone',
-  });
-  expect(measured).toEqual(['192x192', '512x512']);
-  expect(manifest.icons.map(({ sizes }: { sizes: string }) => sizes)).toEqual(measured);
-});

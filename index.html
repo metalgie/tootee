@@ -3,7 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="A free, beautiful calculator that works offline" />
     <meta name="theme-color" content="#08090b" />
+    <!-- Dark from the first moment. Without this, opening tootee flashes white until page.css is there. -->
+    <meta name="color-scheme" content="dark" />
+    <style>
+      html {
+        background: #08090b;
+      }
+    </style>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- An iPhone does not look in the manifest for its icon. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- Fetched at once, so that the first text is already in the right letters. -->
     <link
       rel="preload"
