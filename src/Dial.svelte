@@ -275,4 +275,19 @@
       display: none;
     }
   }
+
+  /* With high contrast, Windows picks the colours. Then the watch is one clear circle and its hand. */
+  @media (forced-colors: active) {
+    .dial {
+      border: 2px solid;
+    }
+
+    .layer:not(.turning, .turning svg) {
+      display: none;
+    }
+
+    .turning path {
+      fill: CanvasText;
+    }
+  }
 </style>

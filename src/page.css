@@ -67,3 +67,9 @@ button:focus-visible {
   background: var(--gold);
   color: #14100a;
 }
+
+@media (forced-colors: active) {
+  html {
+    background: Canvas;
+  }
+}
