@@ -552,6 +552,8 @@
     overflow-wrap: anywhere;
     /* fit.ts counts with the width of each character by itself, so 77 may not move closer together. */
     font-kerning: none;
+    /* Otherwise Linux rounds every letter to whole pixels, and a long text is wider than fit.ts expects. */
+    text-rendering: geometricPrecision;
   }
 
   .sum {
