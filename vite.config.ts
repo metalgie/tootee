@@ -20,6 +20,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff2,svg,png}'],
         globIgnores: ['**/*-512.png'],
+        // Also counts the window of the very first visit. Without this, a new version would not wait
+        // for that one to close.
+        clientsClaim: true,
       },
       // Or the plugin would add every icon of the manifest again.
       includeManifestIcons: false,
