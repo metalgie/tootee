@@ -16,8 +16,9 @@ const WIDTHS = new Map(
   Object.entries({
     ...{ 0: 60, 1: 45, 2: 56.9, 3: 54.6, 4: 58.3, 5: 56.4, 6: 57.6, 7: 52.5, 8: 54.6, 9: 57.6 },
     ...{ '+': 61.5, '−': 59, '×': 59.6, '÷': 62.3, '.': 30, '(': 31, ')': 31, ' ': 30 },
-    // These come from another font, depending on the device. So there is some room to spare.
-    ...{ '≈': 70, '⁻': 38 },
+    // Jost does not have these, so each device takes them from another font. There is room here for the
+    // widest of the usual ones, DejaVu Sans on Linux.
+    ...{ '≈': 85, '⁻': 54 },
   }),
 );
 
@@ -25,7 +26,7 @@ const WIDTHS = new Map(
 function widthOf(character: string): number {
   const known = WIDTHS.get(character);
   if (known !== undefined) return known / 100;
-  if (/[⁰¹²³⁴-⁹]/.test(character)) return 0.38;
+  if (/[⁰¹²³⁴-⁹]/.test(character)) return 0.41;
   return character < '\u007f' ? 0.52 : 1;
 }
 
@@ -151,7 +152,7 @@ const middleOf = (height: number, border: number) => Math.max(0, height / 2 - bo
 const fitBelow = (parts: string[], border: number, largest: number, lineHeight: number) =>
   fit(parts, {
     largest,
-    comfortable: 0.13,
+    comfortable: 0.125,
     smallest: 0,
     lineHeight,
     tallest: 2,

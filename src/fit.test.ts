@@ -26,6 +26,18 @@ test('the longest answers have large letters: more than on the prototype', () =>
   }
 });
 
+test('there is room for ≈ and raised digits in the font of any device', () => {
+  // Our font does not have them. These are their widths in DejaVu Sans, which Linux uses: the widest of
+  // the usual ones.
+  const least = { '≈': 0.838, '⁻': 0.528, '⁹': 0.401 };
+  const emsOf = (answer: string) => layOut('1', answer).result?.ems ?? 0;
+  for (const [character, width] of Object.entries(least)) {
+    // Five more of them take at least this much more room on the one line.
+    const more = emsOf('1'.repeat(2) + character.repeat(6)) - emsOf('1'.repeat(2) + character);
+    expect(more / 5).toBeGreaterThan(width);
+  }
+});
+
 test('an answer that is easy to read on one line stays on one', () => {
   const { result } = layOut('22÷7', '≈3.14285714285714');
   expect(result?.height).toBeCloseTo((result?.size ?? 0) * 1.12);
