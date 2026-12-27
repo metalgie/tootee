@@ -21,9 +21,20 @@ export type Calculator = { sum: string; answer?: string; problem?: string };
 
 export const START: Calculator = { sum: '' };
 
-/** The sum as a person reads it, with brackets around what is carried on from: (1÷3)×3. */
+/** What a keyboard types, and the sign on the button that means the same. */
+const SIGN_FOR: Record<string, string> = { '*': '×', '/': '÷', '-': '−' };
+
+const withSigns = (text: string) => text.replace(/[*/-]/g, (typed) => SIGN_FOR[typed] ?? typed);
+
+/**
+ * The sum as a person reads it: with the signs of the buttons, and with brackets around what is
+ * carried on from, as in (1÷3)×3. Only for showing. The sum itself stays as it was typed.
+ */
 export const showSum = (sum: string) =>
-  sum.split('\n').reduce((before, line) => `(${before})${line}`);
+  withSigns(sum.split('\n').reduce((before, line) => `(${before})${line}`));
+
+/** A message can name a typed sign, as in "*". Then it shows the same sign as the sum does. */
+export const showProblem = (problem = '') => problem.replace(/"."/u, withSigns);
 
 /** Gives the screen as it is after one key: a button, "Backspace", or a character typed. */
 export function press(now: Calculator, key: string): Calculator {
