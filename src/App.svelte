@@ -37,6 +37,8 @@
   const shownSum = $derived(showSum(now.sum));
   const problem = $derived(showProblem(now.problem));
   const places = $derived(layOut(shownSum, now.answer, problem));
+  // What stands between the sum and its answer when both are copied. ≈ already says "about equal to".
+  const between = $derived(now.answer === undefined || now.answer.startsWith('≈') ? ' ' : ' = ');
 
   /** What the calculator shows for a past sum: the same as when it was just finished. */
   function finished({ sum, answer }: PastSum): Calculator {
@@ -310,6 +312,9 @@
         {#each partsOfSum(shownSum) as part, index (index)}{#if index > 0}<wbr />{/if}{part}{/each}
       </span>
     </p>
+    <!-- Out of sight, but copied along when somebody selects everything. Without it, the sum 3×5 and its
+         answer 15 would be copied as 3×515. -->
+    <span class="between" aria-hidden="true">{between}</span>
     <p
       class="result"
       style:--size={places.result?.size}
@@ -511,7 +516,8 @@
 
   /* Out of sight, but still there for the browser and for screen readers. */
   .field,
-  .label {
+  .label,
+  .between {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -520,6 +526,10 @@
     opacity: 0;
     overflow: hidden;
     pointer-events: none;
+  }
+
+  .between {
+    white-space: pre;
   }
 
   .label {
@@ -552,11 +562,20 @@
     padding-inline: 0.2em;
     font-size: max(var(--smallest), var(--size) * var(--dial));
     line-height: 1.25;
-    /* A very long sum scrolls. Whole lines only, because half a digit can look like another one. */
-    max-height: calc(max(2lh, round(down, 0.87 * var(--dial), 1lh)) + 2 * var(--above));
+    /* A very long sum scrolls. */
+    --most: calc(0.87 * var(--dial));
+    max-height: calc(max(2.5em, var(--most)) + 2 * var(--above));
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: #6b6452 #0000;
+  }
+
+  /* Whole lines only, because half a digit can look like another one. Older browsers cannot count that
+     way, and there the sum just scrolls. */
+  @supports (height: round(down, 1px, 1lh)) {
+    .sum {
+      max-height: calc(max(2lh, round(down, var(--most), 1lh)) + 2 * var(--above));
+    }
   }
 
   .sum:focus-visible {
@@ -568,9 +587,7 @@
     bottom: calc(50% + var(--border) * var(--dial) - var(--above));
     translate: -50%;
     font-size: clamp(var(--smallest), var(--size) * var(--dial), 2rem);
-    max-height: calc(
-      max(2lh, round(down, (0.54 - var(--border)) * var(--dial), 1lh)) + 2 * var(--above)
-    );
+    --most: calc((0.54 - var(--border)) * var(--dial));
     color: var(--quiet);
   }
 

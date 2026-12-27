@@ -178,3 +178,45 @@ test('copying from the dial gives plain text', async ({ page, context }) => {
     expect((await page.evaluate(() => navigator.clipboard.readText())).trim()).toBe(text);
   }
 });
+
+test('copying the sum together with its answer keeps the two numbers apart', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copied = async () => {
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('ControlOrMeta+c');
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  await page.keyboard.type('3*5');
+  expect(await copied()).not.toContain('=');
+  await page.keyboard.press('Enter');
+  expect(await copied()).toContain('3×5 = 15');
+  await page.keyboard.type('C1/3=');
+  expect(await copied()).toContain('1÷3 ≈0.333333333333333');
+});
+
+test('a long sum stays on the dial in a browser that cannot count whole lines', async ({
+  page,
+}) => {
+  // Such a browser does not know round().
+  await page.route('**/*.css', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body: (await response.text()).replaceAll('round(', 'unknown('),
+    });
+  });
+  await page.reload();
+  for (const keys of ['1234567+'.repeat(100), '1=']) {
+    await page.keyboard.type(keys);
+    const isInside = await page.evaluate(() => {
+      const [text, dial] = ['.sum', '.dial'].map((name) =>
+        document.querySelector(name)?.getBoundingClientRect(),
+      );
+      return text && dial && text.top > dial.top && text.bottom < dial.bottom;
+    });
+    expect(isInside).toBe(true);
+  }
+});
