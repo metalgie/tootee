@@ -43,7 +43,8 @@
 {/if}
 
 <style>
-  /* In the empty corner opposite the name: App.svelte says where that is. It takes no room, so it can appear without moving anything. */
+  /* In the empty corner opposite the name: App.svelte says where that is. It takes no room, so it can
+     appear without moving anything. */
   button {
     --around: 0.9rem;
     position: absolute;
