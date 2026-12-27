@@ -111,6 +111,10 @@ for (const slower of [1, 4]) {
       await page.keyboard.press('Escape');
       await page.keyboard.type('12+34+5678.9+1=', { delay: 30 });
     }
+    // The last pictures may still be on their way when the typing is done.
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { times: number[] }).times.length))
+      .toBe(45);
     const { late, times } = await page.evaluate(() => {
       const { late, times } = window as unknown as { late: string[]; times: number[] };
       return { late, times: times.sort((a, b) => a - b) };
