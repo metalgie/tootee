@@ -1,4 +1,4 @@
-<!-- The whole page: the sum and its answer, the buttons and the history. -->
+<!-- The whole page: the texts on the watch, the buttons and the history. Dial.svelte draws the watch. -->
 <script lang="ts">
   import { tick } from 'svelte';
   import { APP_NAME } from './app-info';
@@ -12,6 +12,8 @@
     START,
     type Calculator,
   } from './calculator';
+  import Dial from './Dial.svelte';
+  import { layOut, partsOfAnswer, partsOfSum } from './fit';
   import { paste } from './paste';
   import { addSum, clearHistory, isCleared, loadHistory, type PastSum } from './history';
 
@@ -33,6 +35,8 @@
   // Opens with the last finished sum, if there is one.
   let now = $state.raw<Calculator>(saved.past[0] ? finished(saved.past[0]) : START);
   const shownSum = $derived(showSum(now.sum));
+  const problem = $derived(showProblem(now.problem));
+  const places = $derived(layOut(shownSum, now.answer, problem));
 
   /** What the calculator shows for a past sum: the same as when it was just finished. */
   function finished({ sum, answer }: PastSum): Calculator {
@@ -102,6 +106,17 @@
     if (onButton && event.detail === 0) return;
     // Someone who has just selected the answer wants to copy it. The field would undo that.
     if (onButton || getSelection()?.type !== 'Range') listen();
+  }
+
+  /** Copies from the dial as plain text: nobody wants huge letters on a dark ground in a letter. */
+  function oncopy(event: ClipboardEvent) {
+    const selected = getSelection();
+    if (selected?.rangeCount && watch.contains(selected.getRangeAt(0).commonAncestorContainer)) {
+      event.preventDefault();
+      event.clipboardData?.setData('text/plain', selected.toString());
+    }
+    // In all other cases the browser copies after this, and needs what is selected until then.
+    setTimeout(listen);
   }
 
   function onpaste(event: ClipboardEvent) {
@@ -234,20 +249,28 @@
   // Once, when the page is there.
   $effect(listen);
 
-  // A sum longer than its place shows its end, because that is where the typing happens. Svelte runs
-  // this again each time the sum changes.
   let watch: HTMLElement;
   let sumPlace: HTMLElement;
+
+  /** A sum longer than its place shows its end, because that is where the typing happens. */
+  function showEnd() {
+    const isLonger = sumPlace.scrollHeight > sumPlace.clientHeight;
+    sumPlace.scrollTop = sumPlace.scrollHeight;
+    // Then the keyboard can reach it as well, to scroll back.
+    if (isLonger) sumPlace.tabIndex = 0;
+    else sumPlace.removeAttribute('tabindex');
+  }
+
+  // Svelte runs this again each time the texts change. An answer makes the place of the sum smaller.
   $effect(() => {
-    if (shownSum) sumPlace.scrollTop = sumPlace.scrollHeight;
+    if (places) showEnd();
   });
 </script>
 
-<!-- The browser copies only after `oncopy`, and what is selected must still be selected then. -->
 <svelte:window
   onkeydown={onkey}
   onkeypress={onkey}
-  oncopy={() => setTimeout(listen)}
+  {oncopy}
   {onpaste}
   {onmousedown}
   {onclickcapture}
@@ -255,6 +278,7 @@
   {onpointercancel}
   {onstorage}
   {onpageshow}
+  onresize={showEnd}
 />
 
 <main>
@@ -270,12 +294,45 @@
     oninput={onfield}
     oncompositionend={onfield}
   />
-  <div class="watch" bind:this={watch}>
-    <p class="sum" bind:this={sumPlace}>Sum: <span data-testid="sum">{shownSum}</span></p>
-    <div class="result">
-      <p>Answer: <output data-testid="answer">{now.answer}</output></p>
-      <p class="problem" role="alert">{showProblem(now.problem)}</p>
-    </div>
+  <div class={['watch', { 'has-result': places.result }]} bind:this={watch}>
+    <Dial />
+    <!-- <wbr> is where a line may end. It is no character, so it is not copied along. -->
+    <p
+      class="sum"
+      bind:this={sumPlace}
+      style:--size={places.sum.size}
+      style:--width={Math.max(places.sum.width, places.sum.room)}
+      style:--ems={places.sum.ems}
+      style:--border={places.border}
+    >
+      <span class="label">Sum:</span>
+      <span class="shown" data-testid="sum">
+        {#each partsOfSum(shownSum) as part, index (index)}{#if index > 0}<wbr />{/if}{part}{/each}
+      </span>
+    </p>
+    <p
+      class="result"
+      style:--size={places.result?.size}
+      style:--width={places.result?.width}
+      style:--middle={places.result?.middle}
+    >
+      <span class="label">Answer:</span>
+      <output data-testid="answer">
+        {#each partsOfAnswer(now.answer ?? '') as part, index (index)}{#if index > 0}<wbr
+            />{/if}{part}{/each}
+      </output>
+    </p>
+    <!-- Always there, so that a screen reader notices a message. Without one, clicks go to the answer. -->
+    <p
+      class="result problem"
+      role="alert"
+      style:--size={places.result?.size}
+      style:--width={places.result?.width}
+      style:--middle={places.result?.middle}
+      style:pointer-events={problem ? null : 'none'}
+    >
+      {problem}
+    </p>
   </div>
 
   <div class="buttons">
@@ -369,6 +426,8 @@
     display: grid;
     grid-template-columns: minmax(0, 25rem);
     justify-content: center;
+    /* What turns on the dial has invisible corners, and they must not make the page scroll. */
+    overflow: clip;
     padding: 0.4rem 1.25rem 2rem;
   }
 
@@ -382,9 +441,8 @@
   }
 
   .watch {
-    min-height: calc(var(--dial) * 2.15);
-    /* Until the watch is drawn here, the name stands above the sum. */
-    padding-top: 2.5rem;
+    position: relative;
+    height: calc(var(--dial) * 2.15);
     margin-bottom: 0.8rem;
   }
 
@@ -452,7 +510,8 @@
   }
 
   /* Out of sight, but still there for the browser and for screen readers. */
-  .field {
+  .field,
+  .label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -463,42 +522,100 @@
     pointer-events: none;
   }
 
-  .watch p {
-    overflow-wrap: anywhere;
-    line-height: 1.5rem;
+  .label {
+    user-select: none;
+    -webkit-user-select: none;
   }
 
-  /* Shows that typing goes into the sum. */
-  .field:focus-visible ~ .watch .sum {
-    outline: 1px solid;
-  }
-
-  /* The texts have places of a fixed height, so that the buttons below never move and a second click
-     cannot hit another one. A long sum scrolls. */
-  .sum {
-    height: 4.5rem;
-    margin-bottom: 0.5rem;
-    overflow-y: auto;
-  }
-
-  /* An answer and a message are never there together, so they share a place. It has room for the
-     longest answer, also on a small phone with letters twice their usual size. With even larger ones
-     it grows: part of an answer must never be hidden, because the rest looks like another answer. */
+  /* The texts on the dial. fit.ts says how large and how wide they are, and where they go. */
+  .sum,
   .result {
-    min-height: 6rem;
-    margin-bottom: 0.5rem;
+    --above: 0.18em;
+    /* No sum is smaller than ordinary text. With very large letters, the dial sets the limit. */
+    --smallest: min(1rem, 0.15 * var(--dial));
+    position: absolute;
+    left: 50%;
+    /* The letters are taller than their lines, which are close together. */
+    padding-block: var(--above);
+    width: calc(var(--width) * var(--dial));
+    text-align: center;
+    overflow-wrap: anywhere;
+    /* fit.ts counts with the width of each character by itself, so 77 may not move closer together. */
+    font-kerning: none;
+  }
+
+  .sum {
+    top: 50%;
+    translate: -50% -50%;
+    /* With room at both sides for the thin line below, or the box would scroll sideways by a hair. */
+    width: calc(min(var(--width) * var(--dial), var(--ems) * 1em) + 0.4em);
+    padding-inline: 0.2em;
+    font-size: max(var(--smallest), var(--size) * var(--dial));
+    line-height: 1.25;
+    /* A very long sum scrolls. Whole lines only, because half a digit can look like another one. */
+    max-height: calc(max(2lh, round(down, 0.87 * var(--dial), 1lh)) + 2 * var(--above));
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #6b6452 #0000;
+  }
+
+  .sum:focus-visible {
+    outline: 2px solid var(--text);
+  }
+
+  .has-result .sum {
+    top: auto;
+    bottom: calc(50% + var(--border) * var(--dial) - var(--above));
+    translate: -50%;
+    font-size: clamp(var(--smallest), var(--size) * var(--dial), 2rem);
+    max-height: calc(
+      max(2lh, round(down, (0.54 - var(--border)) * var(--dial), 1lh)) + 2 * var(--above)
+    );
+    color: var(--quiet);
+  }
+
+  /* A thin gold line shows that typing goes into the sum. It takes up no room, so it cannot push
+     anything to the next line. */
+  .field:focus-visible ~ .watch .shown::after {
+    content: '';
+    display: inline-block;
+    height: 0.85em;
+    margin: 0 calc(-0.08em - 2px) 0 0.08em;
+    border-left: 2px solid var(--gold);
+    vertical-align: -0.08em;
+  }
+
+  .result {
+    top: calc(50% + var(--middle, 0) * var(--dial));
+    translate: -50% -50%;
+    font-size: calc(var(--size) * var(--dial));
+    line-height: 1.12;
   }
 
   /* Can only be selected as a whole. A double-click would leave out the − of −3, and the ≈ of a rounded
      answer, which could then be pasted as if it were exact. */
   output {
+    display: block;
     -webkit-user-select: all;
     user-select: all;
+    color: var(--gold);
+  }
+
+  /* Polished gold that stands a little above the dial. */
+  @supports (background-clip: text) {
+    output {
+      color: transparent;
+      background: linear-gradient(#f6ddb0, #e6bc80 55%, #d2a266);
+      background-clip: text;
+      filter: drop-shadow(0 -0.5px 0 #fff6) drop-shadow(0 1px 0 #6b4520)
+        drop-shadow(0.02em 0.05em 0.04em #000b);
+    }
   }
 
   .problem {
-    max-height: 4.5rem;
-    overflow-y: auto;
+    text-wrap: balance;
+    font-size: min(var(--size) * var(--dial), 1.7rem);
+    line-height: 1.35;
   }
 
   .buttons {
