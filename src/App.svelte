@@ -13,6 +13,7 @@
     type Calculator,
   } from './calculator';
   import Dial from './Dial.svelte';
+  import Install from './Install.svelte';
   import { layOut, partsOfAnswer, partsOfSum } from './fit';
   import { paste } from './paste';
   import { addSum, clearHistory, isCleared, loadHistory, type PastSum } from './history';
@@ -315,6 +316,7 @@
 
 <main>
   <h1>{APP_NAME}</h1>
+  <Install ondone={listen} />
   <input
     class="field"
     bind:this={field}
@@ -452,6 +454,9 @@
   main {
     --key: 3.9rem;
     --gap: 0.6rem;
+    /* The two corners above the watch: the name is in the left one, and Install.svelte in the right one. */
+    --corner-top: 0.5rem;
+    --corner-right: min(1rem, 5vw);
     /* As wide as fits, but on a short screen small enough to leave room for the buttons. */
     --dial: min(
       44vw,
@@ -469,7 +474,7 @@
 
   h1 {
     position: absolute;
-    top: 0.5rem;
+    top: var(--corner-top);
     left: 1rem;
     z-index: 1;
     font-size: 1.1rem;
@@ -490,6 +495,8 @@
       --left: clamp(1rem, 3.125vw, 2.5rem);
       --right: clamp(1rem, 5.625vw, 4.5rem);
       --key: clamp(2.75rem, (100svh - 4.4rem) / 5, 3.9rem);
+      --corner-top: 1rem;
+      --corner-right: calc(var(--right) + var(--side) + var(--middle-gap));
       --dial: max(
         6rem,
         min(
@@ -506,7 +513,6 @@
     }
 
     h1 {
-      top: 1rem;
       left: var(--left);
     }
 
@@ -522,13 +528,13 @@
     /* With enough height the whole page is in sight, and only the history itself scrolls. */
     @media (min-height: 44rem) {
       main {
+        --corner-top: 2rem;
         height: min(100svh, 62rem);
         margin-top: max(0px, (100svh - 62rem) / 2);
         padding-block: 2.5rem 1.5rem;
       }
 
       h1 {
-        top: 2rem;
         font-size: 1.6rem;
       }
 
