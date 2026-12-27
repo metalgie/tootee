@@ -1,0 +1,104 @@
+@font-face {
+  font-family: Jost;
+  src: url('../fonts/jost-latin-400-normal.woff2') format('woff2');
+  /* The raised digits come from another font, so that ¹²³ match the rest. */
+  unicode-range: U+20-B1, U+B4-B8, U+BA-FF, U+2000-206F, U+2212;
+}
+:root {
+  --font: Jost;
+  --ground: #08090b;
+  --text: #ece6da;
+  --quiet: #a9a69f;
+  --line: #ffffff17;
+  color-scheme: dark;
+}
+.digits {
+  color: #e8c48c;
+}
+main {
+  grid-template-rows: 23.5rem auto auto;
+}
+.screen {
+  width: 14rem;
+  margin: 0 auto;
+}
+.full {
+  inset: 7.6rem 0;
+}
+.sum {
+  inset: 7.6rem 0;
+}
+.has-result .sum {
+  inset: 6.6rem 1.2rem auto;
+}
+.result {
+  inset: 9.9rem 0 8.6rem;
+}
+.problem {
+  font-size: 1.2rem;
+}
+/* Push buttons turned from dark steel, with one bright edge where the light meets them. */
+.face {
+  border-radius: 99px;
+  background: linear-gradient(#24272d, #121418);
+  box-shadow:
+    inset 0 1px 0 #ffffff38,
+    inset 0 0 0 1px #ffffff12,
+    0 5px 12px #000000a0;
+}
+.sign .face,
+.edit .face {
+  color: #e8c48c;
+}
+.equals .face {
+  background: linear-gradient(160deg, #f8e4bd, #d9ae72 55%, #c4935a);
+  color: #1b1208;
+}
+h1 {
+  top: 0.5rem;
+  left: 1rem;
+  font-size: 1.1rem;
+}
+@media (min-width: 60rem) {
+  main {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 21rem;
+    column-gap: 4rem;
+    height: max(100vh, 47rem);
+    padding: 2.5rem 4.5rem 1.5rem 2.5rem;
+  }
+  h1 {
+    top: 2rem;
+    left: 2.5rem;
+    font-size: 1.6rem;
+  }
+  .screen {
+    grid-row: 1 / 3;
+    align-self: center;
+    width: 29rem;
+    height: 25rem;
+    translate: 0 -0.5rem;
+  }
+  .full,
+  .sum {
+    inset: 5rem 1.5rem;
+  }
+  .has-result .sum {
+    inset: 3.8rem 2.8rem auto;
+    height: 4rem;
+  }
+  .result {
+    inset: 8rem 0;
+  }
+  .problem {
+    font-size: 1.7rem;
+  }
+  .history {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+    margin-top: 1.6rem;
+  }
+  .past {
+    height: auto;
+  }
+}
