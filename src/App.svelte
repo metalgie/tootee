@@ -444,14 +444,9 @@
         translate: 0 -0.5rem;
       }
 
-      .history {
-        display: grid;
-        grid-template-rows: auto minmax(0, 1fr);
-        min-height: 0;
-      }
-
-      .history .past {
+      main > .history {
         height: auto;
+        min-height: 0;
       }
     }
   }
@@ -570,8 +565,12 @@
     stroke-linecap: round;
   }
 
-  /* Its place always has the same size, full or empty, so that it never moves the buttons. */
+  /* Its place always has the same size, full or empty, so that it never moves the buttons. The question
+     takes its room from the list. */
   .history {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 22rem;
     margin-top: 1.6rem;
   }
 
@@ -608,7 +607,6 @@
   }
 
   .past {
-    height: 19rem;
     overflow-y: auto;
     overflow-wrap: anywhere;
     line-height: 1.4;

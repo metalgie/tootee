@@ -335,6 +335,18 @@ for (const { width, letters } of [
   });
 }
 
+test('answering the question moves nothing, also at the very end of the page', async ({ page }) => {
+  // Were the page shorter without the question, everything on it would jump at this moment.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await click(page, '1+1=');
+  const top = () => page.locator('.buttons').evaluate((all) => all.getBoundingClientRect().top);
+  await clear(page).click();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const asked = await top();
+  await keep(page).click();
+  expect(await top()).toBe(asked);
+});
+
 test('one damaged entry does not cost the others', async ({ page }) => {
   await fill(page, ['1+1', '{"broken": 0.1+', '3+3']);
   await page.reload();
