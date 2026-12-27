@@ -1,0 +1,411 @@
+/* Everything is cut from paper: flat bright colours, slightly crooked edges, and hard small shadows. */
+@font-face {
+  font-family: Rammetto;
+  src: url('../fonts/rammetto-one-latin-400-normal.woff2') format('woff2');
+  /* Without ¹²³, so that all small raised digits come from one font. */
+  unicode-range: U+20-B1, U+B4-B8, U+BA-FF, U+2000-206F, U+2212;
+}
+@font-face {
+  font-family: Grandstander;
+  src: url('../fonts/grandstander-latin-700-normal.woff2') format('woff2');
+}
+
+:root {
+  --ink: #3a1240;
+  --sun: #ffc531;
+  --cream: #fff4dc;
+  --lift: drop-shadow(0 2px 0 #3a124026) drop-shadow(0 4px 3px #3a124040);
+  color-scheme: light;
+}
+
+body {
+  background: var(--sun);
+  color: var(--ink);
+  font-family: Grandstander, system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+main {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 2.75rem 11.25rem 7rem auto auto;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem 2rem;
+}
+
+/* Rays of slightly darker paper that come from behind the elephant. */
+.rays {
+  position: fixed;
+  inset: 0;
+  background: repeating-conic-gradient(
+    from 4deg at 24% 42%,
+    #ffb61a 0 9deg,
+    transparent 9deg 18deg
+  );
+}
+
+.top {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+h1 {
+  color: #d6321f;
+  font: 1.6rem / 1 Rammetto;
+  -webkit-text-stroke: 6px var(--cream);
+  paint-order: stroke fill;
+  filter: var(--lift);
+}
+
+.sound,
+.clear button {
+  padding: 0.55rem 0.85rem 0.4rem;
+  background: var(--cream);
+  clip-path: polygon(1% 6%, 99% 0, 100% 95%, 0 100%);
+}
+
+.screen {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+}
+
+.sum {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: safe center;
+  line-height: 1.2;
+}
+
+.has-result .sum {
+  inset: 0 0 auto;
+  height: 3.4rem;
+}
+
+.result {
+  position: absolute;
+  inset: 3.6rem 0 0;
+}
+
+.cut {
+  position: absolute;
+  inset: 0;
+  font-family: Rammetto, 'Segoe UI Black', system-ui, sans-serif;
+  line-height: 1;
+}
+
+.cut span {
+  position: absolute;
+  translate: -50% -50%;
+}
+
+/* A rim of cream paper around each digit keeps it easy to read on every colour. */
+.cut b {
+  display: block;
+  font-weight: 400;
+  -webkit-text-stroke: 0.13em var(--cream);
+  paint-order: stroke fill;
+  filter: var(--lift);
+  animation: pop 420ms steps(5) var(--wait) backwards;
+}
+
+/* It starts large enough to read, so the answer is there at once. */
+@keyframes pop {
+  0% {
+    transform: scale(0.78) rotate(-14deg);
+  }
+  55% {
+    transform: scale(1.18) rotate(7deg);
+  }
+  80% {
+    transform: scale(0.95) rotate(-2deg);
+  }
+}
+
+.answer {
+  display: grid;
+  place-content: center;
+  font-size: 1.8rem;
+}
+
+.problem {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  font-size: 1.4rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.stage {
+  position: relative;
+  pointer-events: none;
+}
+
+/* On a phone the elephant looks over the buttons. */
+.elephant {
+  position: absolute;
+  bottom: -9.2rem;
+  left: -1.5rem;
+  width: 17.5rem;
+  /* Its lower half would show between the buttons. */
+  clip-path: inset(-6rem -6rem 9.4rem -6rem);
+}
+
+.party {
+  position: absolute;
+  bottom: 5rem;
+  left: 15rem;
+}
+
+.party i {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  background: #d6321f;
+  opacity: 0;
+}
+.party i:nth-child(4n) {
+  background: #0b7a6c;
+  clip-path: circle(50%);
+}
+.party i:nth-child(4n + 1) {
+  width: 9px;
+  height: 34px;
+  background: #2f62c9;
+  clip-path: polygon(
+    0 0,
+    100% 12%,
+    30% 34%,
+    100% 56%,
+    30% 78%,
+    100% 100%,
+    60% 100%,
+    0 78%,
+    60% 56%,
+    0 34%,
+    60% 14%
+  );
+}
+.party i:nth-child(4n + 2) {
+  width: 22px;
+  height: 22px;
+  background: #ff8198;
+  clip-path: polygon(
+    50% 0,
+    62% 34%,
+    98% 35%,
+    69% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    31% 57%,
+    2% 35%,
+    38% 34%
+  );
+}
+.party i:nth-child(5n) {
+  background: var(--cream);
+}
+
+.buttons {
+  position: relative;
+  gap: 0.6rem;
+  align-content: start;
+}
+
+.key {
+  height: 3.9rem;
+}
+
+.face {
+  background: var(--cream);
+  font: 1.6rem / 1 Rammetto;
+  clip-path: polygon(2% 4%, 98% 0, 100% 96%, 0 100%);
+}
+.key:nth-child(3n + 1) .face {
+  clip-path: polygon(0 0, 99% 5%, 97% 100%, 2% 97%);
+}
+.key:nth-child(3n + 2) .face {
+  clip-path: polygon(1% 7%, 100% 1%, 98% 97%, 3% 100%);
+}
+
+/* The shadow is on the button, which stays still, so that the paper seems to move above it. */
+.key {
+  filter: var(--lift);
+}
+
+.sign .face {
+  background: #c92d1b;
+  color: #fff;
+  font-size: 2rem;
+}
+.edit .face {
+  background: #0b7a6c;
+  color: #fff;
+}
+.equals .face {
+  background: #8a1f5f;
+  color: #fff;
+  font-size: 2rem;
+}
+
+.key:hover .face {
+  translate: 0 -1px;
+}
+button:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* The history is a roll of paper with a torn edge at the bottom. */
+.history {
+  position: relative;
+  margin-top: 1.6rem;
+  padding: 1rem 1rem 1.6rem;
+  background: var(--cream);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 98%,
+    95% 100%,
+    90% 98%,
+    85% 100%,
+    80% 98%,
+    75% 100%,
+    70% 98%,
+    65% 100%,
+    60% 98%,
+    55% 100%,
+    50% 98%,
+    45% 100%,
+    40% 98%,
+    35% 100%,
+    30% 98%,
+    25% 100%,
+    20% 98%,
+    15% 100%,
+    10% 98%,
+    5% 100%,
+    0 98%
+  );
+}
+
+.history header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  min-height: 3rem;
+}
+
+h2 {
+  font: 1.25rem / 1.7 Rammetto;
+}
+
+.clear {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.clear:has(#question),
+#question {
+  flex-basis: 100%;
+}
+.clear button {
+  background: #ffd977;
+}
+
+.past {
+  height: 20rem;
+}
+
+.past li + li {
+  border-top: 2px dashed #3a124040;
+}
+
+.past li button {
+  padding: 0.7rem 0.4rem 0.5rem;
+  outline-offset: -4px;
+}
+.past li button:hover {
+  background: #ffe9b5;
+}
+
+.past-sum {
+  font-size: 1rem;
+}
+
+.past-answer {
+  color: #b32615;
+  font:
+    1.2rem / 1.4 Rammetto,
+    'Segoe UI Black',
+    sans-serif;
+}
+
+@media (min-width: 60rem) {
+  main {
+    grid-template: 3.25rem 15.5rem auto / minmax(0, 1fr) 22rem 18rem;
+    column-gap: 2.25rem;
+    max-width: 82rem;
+    padding: 1.25rem 2.25rem 1.5rem;
+  }
+  .top {
+    grid-column: 1 / 3;
+  }
+  h1 {
+    font-size: 2.2rem;
+  }
+  .screen {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .result {
+    inset: 3.8rem 0 0.5rem;
+  }
+  .problem {
+    font-size: 2.1rem;
+  }
+  .stage {
+    grid-area: 3 / 1;
+  }
+  .elephant {
+    bottom: -0.6rem;
+    left: 0;
+    width: 26.5rem;
+    clip-path: none;
+  }
+  .party {
+    bottom: 21.5rem;
+    left: 21.5rem;
+  }
+  .buttons {
+    grid-area: 3 / 2;
+    padding-top: 1rem;
+    gap: 0.7rem;
+  }
+  .key {
+    height: 4.2rem;
+  }
+  .history {
+    grid-area: 1 / 3 / 4 / 4;
+    margin-top: -1.25rem;
+    padding-top: 1.5rem;
+  }
+  .past {
+    height: 36rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .party {
+    display: none;
+  }
+}

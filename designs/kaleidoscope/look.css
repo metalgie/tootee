@@ -1,0 +1,295 @@
+/* A white table in the sun. All colour here comes from light that falls through glass. */
+@font-face {
+  font-family: Chonburi;
+  src: url('../fonts/chonburi-latin-400-normal.woff2') format('woff2');
+  /* Without ¹²³, so that all small raised digits come from one font. */
+  unicode-range: U+20-B1, U+B4-B8, U+BA-FF, U+2000-206F, U+2212;
+}
+/* The signs of Chonburi are hair-thin, and a minus must be seen. So the signs come from Corben. */
+@font-face {
+  font-family: Chonburi;
+  src: url('../fonts/corben-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+2B-2F, U+3D, U+D7, U+F7, U+2212;
+}
+
+:root {
+  --ink: #2b0f3d;
+  --table: #f9f8fb;
+  color-scheme: light;
+}
+
+body {
+  background: var(--table);
+  color: var(--ink);
+  font-family: Chonburi, 'Segoe UI Black', Georgia, serif;
+}
+
+main {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  max-width: 27rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem 2rem;
+}
+
+.table {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 100vw;
+  height: max(100svh, 48rem);
+  translate: -50%;
+}
+
+h1 {
+  position: absolute;
+  top: 0.8rem;
+  left: 1rem;
+  z-index: 1;
+  font: 1.35rem / 1.2 Chonburi;
+}
+
+.disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 22.5rem);
+  aspect-ratio: 1;
+}
+
+/* The clear lens in the middle. White, so that the number is easy to read on any rose. */
+.lens {
+  position: relative;
+  width: 62%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 34%, #fff 55%, #efeaf6);
+  box-shadow:
+    0 0 0 3px #c99a45,
+    0 0 0 4px #6f4712,
+    0 6px 20px #2b0f3d66;
+  text-align: center;
+}
+
+.sum {
+  position: absolute;
+  inset: 17% 7%;
+  display: grid;
+  align-content: safe center;
+  line-height: 1.25;
+}
+
+.has-result .sum {
+  inset: 12% 16% auto;
+  height: 17%;
+}
+
+.result {
+  position: absolute;
+  inset: 30% 5% 25%;
+}
+
+.digits {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  line-height: 1.12;
+  white-space: nowrap;
+}
+
+.answer {
+  display: grid;
+  place-content: center;
+  font-size: 1.4rem;
+}
+
+.problem {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  font-size: clamp(1rem, 2.4vw, 1.75rem);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.buttons {
+  position: relative;
+  width: 100%;
+  margin-top: 0.7rem;
+  gap: 0.55rem;
+}
+
+.key {
+  height: 3.75rem;
+}
+
+/* Cut glass: four slanted sides around a flat top, and the coloured light it lets through below it. */
+.face {
+  --glass: #ffffff;
+  --side: #e6e0f0;
+  --deep: #c9bfdc;
+  border: 7px solid;
+  border-color: #fff var(--side) var(--deep) var(--side);
+  border-radius: 5px;
+  background: linear-gradient(150deg, #ffffffb0, transparent 55%) var(--glass);
+  box-shadow: 0 9px 16px -4px var(--light);
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.key:nth-child(4n) {
+  --light: #dc0a3399;
+}
+.key:nth-child(4n + 1) {
+  --light: #147ad799;
+}
+.key:nth-child(4n + 2) {
+  --light: #ff9500a8;
+}
+.key:nth-child(4n + 3) {
+  --light: #06a066a0;
+}
+
+.sign .face {
+  --glass: #1b43c4;
+  --side: #1735a0;
+  --deep: #0c1f6b;
+  border-top-color: #7d9bff;
+  color: #fff;
+  font-size: 2rem;
+}
+.sign {
+  --light: #1b43c4b0 !important;
+}
+.edit .face {
+  --glass: #6a22ae;
+  --side: #551890;
+  --deep: #330a5c;
+  border-top-color: #bb86ee;
+  color: #fff;
+}
+.edit {
+  --light: #7a2bc0b0 !important;
+}
+.equals .face {
+  --glass: #cb0f38;
+  --side: #a00a2b;
+  --deep: #650218;
+  border-top-color: #ff8ba0;
+  color: #fff;
+  font-size: 2.2rem;
+}
+.equals {
+  --light: #dc0a33b8 !important;
+}
+.sign .face,
+.edit .face,
+.equals .face {
+  background-image: linear-gradient(150deg, #ffffff38, transparent 50%);
+}
+
+button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.history {
+  position: relative;
+  width: 100%;
+  margin-top: 1.5rem;
+}
+
+.history header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  min-height: 2.8rem;
+}
+
+h2 {
+  font: 1.3rem / 1.5 Chonburi;
+}
+
+.clear {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.clear:has(#question),
+#question {
+  flex-basis: 100%;
+}
+.clear button {
+  padding: 0.3rem 0.8rem;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 4px 10px -3px #7a2bc080;
+}
+
+.past {
+  height: 20rem;
+  line-height: 1.35;
+}
+
+.past li button {
+  gap: 0.8rem;
+  padding: 0.35rem;
+  border-radius: 6px;
+  outline-offset: -3px;
+}
+.past li button:hover {
+  background: #ffffffc0;
+}
+
+.rose {
+  flex: none;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #b98936;
+}
+
+.past-sum {
+  font-size: 0.95rem;
+}
+.past-answer {
+  font-size: 1.25rem;
+}
+
+@media (min-width: 60rem) {
+  main {
+    grid-template: auto 1fr / minmax(0, 1fr) 23rem;
+    column-gap: 4.5rem;
+    max-width: 80rem;
+    height: max(100vh, 47rem);
+    padding: 1.75rem 3rem 1.25rem 2.75rem;
+  }
+  h1 {
+    top: 1.5rem;
+    left: 2.25rem;
+    font-size: 1.9rem;
+  }
+  .disc {
+    grid-row: 1 / 3;
+    align-self: center;
+    width: min(100%, 100vh - 3.5rem);
+  }
+  .buttons {
+    margin: 0;
+  }
+  .history {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+    margin-top: 1.4rem;
+  }
+  .past {
+    height: auto;
+  }
+}
